@@ -31,7 +31,6 @@ class DatabaseSeeder extends Seeder
             $this->call([
                 FlightTicketSeeder::class,
                 UmrohPackageSeeder::class,
-                PromoBannerSeeder::class,
             ]);
         }
     }

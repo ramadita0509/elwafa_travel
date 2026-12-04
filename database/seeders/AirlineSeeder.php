@@ -30,6 +30,7 @@ class AirlineSeeder extends Seeder
             'TR' => 'Scoot',
             'XY' => 'Flynas',
             'F3' => 'Flyadeal',
+            'MS' => 'EgyptAir',
         ];
 
         foreach ($airlines as $code => $name) {

@@ -8,7 +8,6 @@ use App\Http\Resources\FlightTicketResource;
 use App\Http\Resources\UmrohPackageResource;
 use App\Models\Airline;
 use App\Models\FlightTicket;
-use App\Models\PromoBanner;
 use App\Models\UmrohPackage;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,6 +16,8 @@ use Inertia\Response;
 class HomeController extends Controller
 {
     public const int FEATURED_TICKETS = 8;
+
+    public const int FEATURED_PACKAGES = 8;
 
     public function __invoke(Request $request, FlightSearchOptions $flightSearchOptions, UmrohSearchOptions $umrohSearchOptions): Response
     {
@@ -42,16 +43,10 @@ class HomeController extends Controller
                 UmrohPackage::bookable()
                     ->with(['airline', 'departureAirport'])
                     ->orderBy('departure_date')
-                    ->limit(3)
+                    ->limit(self::FEATURED_PACKAGES)
                     ->get(),
             ),
-            'promoBanners' => PromoBanner::active()->get()->map(fn (PromoBanner $banner): array => [
-                'id' => $banner->id,
-                'title' => $banner->title,
-                'image_url' => $banner->imageUrl(),
-                'link_url' => $banner->link_url,
-            ]),
-            'partners' => Airline::query()->whereHas('flightTickets')->orWhereHas('umrohPackages')->orderBy('name')->get(['code', 'name']),
+            'partners' => Airline::query()->orderBy('name')->get(['code', 'name']),
             'searchOptions' => $flightOptions,
             'umrohSearchOptions' => $umrohSearchOptions->handle(),
         ]);
