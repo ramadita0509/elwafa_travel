@@ -6,6 +6,8 @@ use App\Enums\UserRole;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Customer;
+use App\Models\FlightTicket;
+use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -95,6 +97,24 @@ class AdminPanelAccessTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin, 'admin')->get($url)->assertOk();
+    }
+
+    public function test_admin_product_edit_pages_resolve_slugs_and_reject_numeric_ids(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $ticket = FlightTicket::factory()->create();
+        $package = UmrohPackage::factory()->create();
+
+        $ticketEditUrl = route('filament.admin.resources.flight-tickets.edit', $ticket);
+        $packageEditUrl = route('filament.admin.resources.umroh-packages.edit', $package);
+
+        $this->assertStringContainsString("/admin/flight-tickets/{$ticket->slug}/edit", $ticketEditUrl);
+        $this->assertStringContainsString("/admin/umroh-packages/{$package->slug}/edit", $packageEditUrl);
+
+        $this->actingAs($admin, 'admin')->get($ticketEditUrl)->assertOk();
+        $this->get($packageEditUrl)->assertOk();
+        $this->get("/admin/flight-tickets/{$ticket->id}/edit")->assertNotFound();
+        $this->get("/admin/umroh-packages/{$package->id}/edit")->assertNotFound();
     }
 
     public function test_only_super_admins_can_manage_users(): void

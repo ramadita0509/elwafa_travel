@@ -72,6 +72,11 @@ class Booking extends Model
         return $code;
     }
 
+    public function getRouteKeyName(): string
+    {
+        return 'code';
+    }
+
     /**
      * Generate a sequential monthly invoice number such as INV-202612-0001.
      */

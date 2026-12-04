@@ -207,12 +207,38 @@ class CatalogTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['price_adult' => 14_500_000, 'price_child' => null, 'price_infant' => null]);
 
-        $response = $this->get("/tiket-pesawat/{$ticket->id}");
+        $response = $this->get("/tiket-pesawat/{$ticket->slug}");
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('FlightTickets/Show')
+            ->where('ticket.slug', $ticket->slug)
             ->where('ticket.prices.child', 14_500_000)
             ->where('ticket.prices.infant', null));
+    }
+
+    public function test_public_product_detail_routes_use_slugs_instead_of_numeric_ids(): void
+    {
+        $ticket = FlightTicket::factory()->create();
+        $package = UmrohPackage::factory()->create();
+
+        $this->get("/tiket-pesawat/{$ticket->slug}")->assertOk();
+        $this->get("/paket-umroh/{$package->slug}")->assertOk();
+
+        $this->get("/tiket-pesawat/{$ticket->id}")->assertNotFound();
+        $this->get("/paket-umroh/{$package->id}")->assertNotFound();
+    }
+
+    public function test_new_products_get_unique_slugs_when_source_values_slugify_identically(): void
+    {
+        $ticket = FlightTicket::factory()->create(['pnr' => 'DUP 123']);
+        $duplicateTicket = FlightTicket::factory()
+            ->for($ticket->airline)
+            ->create(['pnr' => 'DUP-123']);
+        $package = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR 01']);
+        $duplicatePackage = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR-01']);
+
+        $this->assertSame("{$ticket->slug}-2", $duplicateTicket->slug);
+        $this->assertSame("{$package->slug}-2", $duplicatePackage->slug);
     }
 
     public function test_hidden_tickets_and_packages_are_not_found(): void
@@ -220,17 +246,18 @@ class CatalogTest extends TestCase
         $ticket = FlightTicket::factory()->inactive()->create();
         $package = UmrohPackage::factory()->create(['status' => 'inactive']);
 
-        $this->get("/tiket-pesawat/{$ticket->id}")->assertNotFound();
-        $this->get("/paket-umroh/{$package->id}")->assertNotFound();
+        $this->get("/tiket-pesawat/{$ticket->slug}")->assertNotFound();
+        $this->get("/paket-umroh/{$package->slug}")->assertNotFound();
     }
 
     public function test_umroh_packages_only_offer_priced_room_types(): void
     {
         $package = UmrohPackage::factory()->create(['price_triple' => null, 'includes' => 'Tiket PP; Visa ;Hotel']);
 
-        $response = $this->get("/paket-umroh/{$package->id}");
+        $response = $this->get("/paket-umroh/{$package->slug}");
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('umrohPackage.slug', $package->slug)
             ->component('UmrohPackages/Show')
             ->where('umrohPackage.room_prices.0.value', 'quad')
             ->where('umrohPackage.room_prices.1.value', 'double')
@@ -250,7 +277,7 @@ class CatalogTest extends TestCase
             ],
         ]);
 
-        $response = $this->get("/paket-umroh/{$package->id}");
+        $response = $this->get("/paket-umroh/{$package->slug}");
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('umrohPackage.image_url', Storage::disk('public')->url('umroh-packages/kaaba.jpg'))
@@ -265,7 +292,7 @@ class CatalogTest extends TestCase
     {
         $package = UmrohPackage::factory()->create();
 
-        $this->get("/paket-umroh/{$package->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/paket-umroh/{$package->slug}")->assertInertia(fn (Assert $page) => $page
             ->where('umrohPackage.image_url', fn (string $url): bool => str_contains($url, '/images/umroh/'))
             ->where('umrohPackage.itinerary', []));
     }
