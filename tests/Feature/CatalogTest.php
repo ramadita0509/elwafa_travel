@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Airline;
 use App\Models\FlightTicket;
-use App\Models\PromoBanner;
 use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -33,27 +32,15 @@ class CatalogTest extends TestCase
             ->where('umrohPackages.data.0.id', $package->id));
     }
 
-    public function test_the_home_page_shows_active_promo_banners_in_order(): void
+    public function test_the_home_page_lists_every_airline_as_a_partner(): void
     {
-        $second = PromoBanner::factory()->create(['sort_order' => 2]);
-        $first = PromoBanner::factory()->create(['sort_order' => 1, 'link_url' => '/paket-umroh']);
-        PromoBanner::factory()->inactive()->create();
+        Airline::factory()->create(['code' => 'MS', 'name' => 'EgyptAir']);
+        Airline::factory()->create(['code' => 'GA', 'name' => 'Garuda Indonesia']);
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('promoBanners', 2)
-            ->where('promoBanners.0.id', $first->id)
-            ->where('promoBanners.0.link_url', '/paket-umroh')
-            ->where('promoBanners.1.id', $second->id));
-    }
-
-    public function test_the_home_page_lists_airlines_with_products_as_partners(): void
-    {
-        $ticket = FlightTicket::factory()->create();
-        Airline::factory()->create(['code' => 'ZZ']);
-
-        $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('partners', 1)
-            ->where('partners.0.code', $ticket->airline->code));
+            ->has('partners', 2)
+            ->where('partners.0.code', 'MS')
+            ->where('partners.1.code', 'GA'));
     }
 
     public function test_the_home_page_shows_tickets_for_the_chosen_month(): void

@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PartnerAirlines from '@/Components/PartnerAirlines.vue';
-import PromoCarousel from '@/Components/PromoCarousel.vue';
+import CardCarousel from '@/Components/CardCarousel.vue';
 import FlightSearchForm from '@/Components/FlightSearchForm.vue';
 import FlightTicketCard from '@/Components/FlightTicketCard.vue';
 import InputError from '@/Components/InputError.vue';
@@ -14,7 +14,6 @@ const props = defineProps({
     selectedMonth: String,
     flightTickets: Object,
     umrohPackages: Object,
-    promoBanners: Array,
     partners: Array,
     searchOptions: Object,
     umrohSearchOptions: Object,
@@ -73,9 +72,8 @@ const tabClass = (active) => active
                     <span class="size-1.5 rounded-full bg-gold-400"></span>
                     Your Ticketing Solution
                 </span>
-                <h1 class="max-w-[640px] text-4xl font-extrabold leading-tight sm:text-5xl">
-                    Tiket Pesawat &amp;
-                    <span class="bg-gradient-to-r from-gold-300 to-gold-500 bg-clip-text text-transparent">Paket Umroh</span>
+                <h1 class="text-4xl font-extrabold leading-tight sm:text-5xl lg:whitespace-nowrap">
+                    Tiket Pesawat & Paket Umroh
                 </h1>
                 <p class="max-w-[520px] text-lg leading-relaxed text-white/80">Pilih jadwal, booking, bayar via transfer.</p>
             </div>
@@ -109,8 +107,6 @@ const tabClass = (active) => active
                 </div>
             </div>
         </div>
-
-        <PromoCarousel :banners="promoBanners" />
 
         <section id="tiket-tersedia" class="mx-auto max-w-[1200px] scroll-mt-24 px-6 pt-16">
             <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -148,16 +144,21 @@ const tabClass = (active) => active
         </section>
 
         <section id="paket-umroh" class="mx-auto max-w-[1200px] px-6 pt-[72px]">
-            <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 class="mb-1.5 text-3xl font-extrabold">Paket umroh</h2>
-                    <p class="text-ink-500">Harga per orang, sudah termasuk tiket, visa dan hotel.</p>
+                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Tiket, visa &amp; hotel</p>
+                    <h2 class="text-3xl font-extrabold text-brand-900">Paket umroh</h2>
                 </div>
-                <Link :href="route('umroh-packages.index')" class="font-bold text-brand-700 hover:text-brand-900">Lihat semua paket</Link>
+                <Link :href="route('umroh-packages.index')" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
+                    Lihat semua paket
+                    <svg class="size-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </Link>
             </div>
-            <div v-if="umrohPackages.data.length" class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                <UmrohPackageCard v-for="item in umrohPackages.data" :key="item.id" :umroh-package="item" />
-            </div>
+            <CardCarousel v-if="umrohPackages.data.length" :items="umrohPackages.data" label="Daftar paket umroh">
+                <template #default="{ item }">
+                    <UmrohPackageCard :umroh-package="item" class="w-full" />
+                </template>
+            </CardCarousel>
             <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Paket umroh berikutnya segera hadir.</p>
         </section>
 
