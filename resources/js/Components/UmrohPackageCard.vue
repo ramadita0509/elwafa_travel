@@ -19,7 +19,7 @@ const hotelLabel = (hotel) => (hotel.stars ? `Bintang ${hotel.stars}` : hotel.na
 
         <div class="flex flex-1 flex-col gap-3 p-[18px]">
             <h3 class="text-[19px] font-extrabold leading-snug">
-                <Link :href="route('umroh-packages.show', umrohPackage.id)" class="hover:text-brand-700">{{ umrohPackage.name }}</Link>
+                <Link :href="route('umroh-packages.show', umrohPackage.slug)" class="hover:text-brand-700">{{ umrohPackage.name }}</Link>
             </h3>
             <dl class="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px] text-ink-600">
                 <div><dt class="inline">Berangkat:</dt> <dd class="inline font-bold text-ink-900">{{ formatDate(umrohPackage.departure_date, { day: 'numeric', month: 'short', year: 'numeric' }) }}</dd></div>
@@ -34,7 +34,7 @@ const hotelLabel = (hotel) => (hotel.stars ? `Bintang ${hotel.stars}` : hotel.na
                     <p class="text-xl font-extrabold text-brand-900">{{ formatRupiah(umrohPackage.starting_price) }}</p>
                     <p class="text-xs font-semibold text-gold-800">Sisa {{ umrohPackage.available_seats }} kursi</p>
                 </div>
-                <Link :href="route('umroh-packages.show', umrohPackage.id)" class="rounded-[10px] border border-brand-700 px-[18px] py-[11px] text-sm font-bold text-brand-700 hover:bg-brand-50">Lihat Paket</Link>
+                <Link :href="route('umroh-packages.show', umrohPackage.slug)" class="rounded-[10px] border border-brand-700 px-[18px] py-[11px] text-sm font-bold text-brand-700 hover:bg-brand-50">Lihat Paket</Link>
             </div>
         </div>
     </article>

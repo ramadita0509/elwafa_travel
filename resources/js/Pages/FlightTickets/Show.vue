@@ -127,7 +127,7 @@ const priceRows = computed(() => [
 
                     <Link
                         v-if="ticket.is_bookable"
-                        :href="route('flight-bookings.create', ticket.id)"
+                        :href="route('flight-bookings.create', ticket.slug)"
                         class="mt-4 block rounded-2xl bg-brand-700 py-3 text-center font-bold text-white shadow-sm transition hover:bg-brand-800"
                     >
                         Pesan Sekarang

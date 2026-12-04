@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 /**
  * A block of group seats held under one airline PNR.
@@ -24,6 +25,32 @@ class FlightTicket extends Model
     use HasFactory;
 
     use HasSeatInventory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (FlightTicket $flightTicket): void {
+            if (filled($flightTicket->slug)) {
+                return;
+            }
+
+            $airlineCode = $flightTicket->airline()->value('code');
+            $baseSlug = Str::slug("{$airlineCode}-{$flightTicket->pnr}");
+            $slug = $baseSlug;
+            $suffix = 2;
+
+            while (static::query()->where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$suffix}";
+                $suffix++;
+            }
+
+            $flightTicket->slug = $slug;
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
 
     /**
      * @var array<int, string>

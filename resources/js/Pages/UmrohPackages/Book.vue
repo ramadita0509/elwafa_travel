@@ -42,14 +42,14 @@ const selectedRoom = computed(() => roomTypes.find((room) => room.value === form
 const total = computed(() => (selectedRoom.value?.price ?? 0) * pilgrimCount.value);
 
 const submit = () => {
-    form.post(route('umroh-bookings.store', props.umrohPackage.id), { preserveScroll: true });
+    form.post(route('umroh-bookings.store', props.umrohPackage.slug), { preserveScroll: true });
 };
 </script>
 
 <template>
     <AppLayout title="Daftar Umroh">
         <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-            <Link :href="route('umroh-packages.show', umrohPackage.id)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail paket</Link>
+            <Link :href="route('umroh-packages.show', umrohPackage.slug)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail paket</Link>
             <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-900">Daftar {{ umrohPackage.name }}</h1>
 
             <form class="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]" @submit.prevent="submit">

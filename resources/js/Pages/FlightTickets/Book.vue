@@ -57,14 +57,14 @@ const headingFor = (passenger, index) => {
 };
 
 const submit = () => {
-    form.post(route('flight-bookings.store', props.ticket.id), { preserveScroll: true });
+    form.post(route('flight-bookings.store', props.ticket.slug), { preserveScroll: true });
 };
 </script>
 
 <template>
     <AppLayout title="Pesan Tiket">
         <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-            <Link :href="route('flight-tickets.show', ticket.id)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail tiket</Link>
+            <Link :href="route('flight-tickets.show', ticket.slug)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail tiket</Link>
             <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-900">Pesan tiket {{ ticket.origin.code }} → {{ ticket.destination.code }}</h1>
 
             <form class="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]" @submit.prevent="submit">

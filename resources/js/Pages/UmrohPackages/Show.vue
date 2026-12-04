@@ -167,7 +167,7 @@ const sectionClass = 'rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200 sm:
                         <li v-for="room in umrohPackage.room_prices" :key="room.value">
                             <Link
                                 v-if="umrohPackage.is_bookable"
-                                :href="route('umroh-bookings.create', { umrohPackage: umrohPackage.id, kamar: room.value })"
+                                :href="route('umroh-bookings.create', { umrohPackage: umrohPackage.slug, kamar: room.value })"
                                 class="flex items-center justify-between rounded-2xl px-4 py-3 ring-1 ring-ink-200 transition hover:bg-brand-50 hover:ring-brand-300"
                             >
                                 <span class="font-semibold text-ink-800">{{ room.label }}</span>
@@ -197,7 +197,7 @@ const sectionClass = 'rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200 sm:
 
                     <Link
                         v-if="umrohPackage.is_bookable"
-                        :href="route('umroh-bookings.create', umrohPackage.id)"
+                        :href="route('umroh-bookings.create', umrohPackage.slug)"
                         class="mt-4 block rounded-2xl bg-brand-700 py-3 text-center font-bold text-white shadow-sm transition hover:bg-brand-800"
                     >
                         Daftar Sekarang

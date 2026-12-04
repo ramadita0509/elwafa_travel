@@ -20,8 +20,8 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create();
 
-        $this->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect('/login');
-        $this->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect('/login');
+        $this->get("/tiket-pesawat/{$ticket->slug}/pesan")->assertRedirect('/login');
+        $this->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload())->assertRedirect('/login');
         $this->assertDatabaseEmpty('bookings');
     }
 
@@ -30,8 +30,8 @@ class FlightBookingTest extends TestCase
         $customer = Customer::factory()->unverified()->create();
         $ticket = FlightTicket::factory()->create();
 
-        $this->actingAs($customer)->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect(route('verification.notice'));
-        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect(route('verification.notice'));
+        $this->actingAs($customer)->get("/tiket-pesawat/{$ticket->slug}/pesan")->assertRedirect(route('verification.notice'));
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload())->assertRedirect(route('verification.notice'));
         $this->assertDatabaseEmpty('bookings');
     }
 
@@ -42,7 +42,7 @@ class FlightBookingTest extends TestCase
         $customer = Customer::factory()->create();
         $ticket = FlightTicket::factory()->create();
 
-        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload());
 
         $booking = Booking::sole();
         Notification::assertSentTo($admin, BookingReceived::class, function (BookingReceived $notification) use ($admin, $booking): bool {
@@ -67,7 +67,7 @@ class FlightBookingTest extends TestCase
             'price_infant' => 2_000_000,
         ]);
 
-        $response = $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('adult'),
             $this->passenger('child', now()->subYears(5)->toDateString()),
@@ -91,7 +91,7 @@ class FlightBookingTest extends TestCase
         $this->freezeSecond();
         $ticket = FlightTicket::factory()->create(['payment_deadline' => today()]);
 
-        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload());
 
         $this->assertSame(today()->endOfDay()->toDateTimeString(), Booking::sole()->expires_at->toDateTimeString());
     }
@@ -100,7 +100,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['total_seats' => 1]);
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('adult'),
         ]));
@@ -114,7 +114,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->departed()->create();
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload());
 
         $response->assertSessionHasErrors(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
         $this->assertDatabaseEmpty('bookings');
@@ -124,7 +124,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['price_infant' => null]);
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
         ]));
@@ -137,7 +137,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['price_infant' => 2_000_000]);
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
@@ -150,7 +150,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['departure_date' => now()->addMonths(2)]);
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('child', now()->subYears(13)->toDateString()),
         ]));
@@ -162,7 +162,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create();
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", []);
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", []);
 
         $response->assertSessionHasErrors([
             'contact_name' => 'Nama pemesan wajib diisi.',

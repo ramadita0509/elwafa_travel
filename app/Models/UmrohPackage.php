@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class UmrohPackage extends Model
 {
@@ -20,6 +21,31 @@ class UmrohPackage extends Model
     use HasFactory;
 
     use HasSeatInventory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (UmrohPackage $umrohPackage): void {
+            if (filled($umrohPackage->slug)) {
+                return;
+            }
+
+            $baseSlug = Str::slug("{$umrohPackage->name}-{$umrohPackage->code}");
+            $slug = $baseSlug;
+            $suffix = 2;
+
+            while (static::query()->where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$suffix}";
+                $suffix++;
+            }
+
+            $umrohPackage->slug = $slug;
+        });
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
 
     /**
      * @var array<int, string>
