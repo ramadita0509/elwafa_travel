@@ -61,6 +61,14 @@ class AirportResource extends Resource
                     ->visibility('public')
                     ->maxSize(4096)
                     ->columnSpanFull(),
+                TextInput::make('photo_credit')
+                    ->label('Kredit foto')
+                    ->helperText('Nama fotografer dan lisensi, mis. "Sammy Six · CC BY 2.0". Kosongkan untuk foto milik sendiri.')
+                    ->maxLength(255),
+                TextInput::make('photo_source_url')
+                    ->label('Sumber foto (URL)')
+                    ->url()
+                    ->maxLength(2048),
             ]);
     }
 

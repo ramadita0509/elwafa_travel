@@ -20,6 +20,8 @@ class Airport extends Model
         'name',
         'city',
         'photo_path',
+        'photo_credit',
+        'photo_source_url',
     ];
 
     /**

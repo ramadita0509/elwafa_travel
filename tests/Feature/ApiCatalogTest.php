@@ -122,4 +122,47 @@ class ApiCatalogTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.account_number', $active->account_number);
     }
+
+    public function test_company_contact_includes_a_wa_me_link_built_from_the_local_number(): void
+    {
+        config(['elwafa.whatsapp' => '0812-3456-789', 'elwafa.email' => 'cs@elwafa.test']);
+
+        $this->getJson('/api/v1/company')
+            ->assertOk()
+            ->assertJsonPath('data.whatsapp', '0812-3456-789')
+            ->assertJsonPath('data.whatsapp_url', 'https://wa.me/628123456789')
+            ->assertJsonPath('data.email', 'cs@elwafa.test');
+    }
+
+    public function test_company_contact_has_no_wa_me_link_when_no_number_is_configured(): void
+    {
+        config(['elwafa.whatsapp' => null]);
+
+        $this->getJson('/api/v1/company')
+            ->assertOk()
+            ->assertJsonPath('data.whatsapp_url', null);
+    }
+
+    public function test_photo_credits_list_only_airports_with_a_credited_photo(): void
+    {
+        Airport::factory()->create([
+            'code' => 'JED',
+            'city' => 'Jeddah',
+            'photo_path' => 'airports/jed.jpg',
+            'photo_credit' => 'Sammy Six · CC BY 2.0',
+            'photo_source_url' => 'https://commons.wikimedia.org/wiki/File:Floating_Mosque.jpg',
+        ]);
+        Airport::factory()->create(['code' => 'MED', 'photo_path' => 'airports/med.jpg', 'photo_credit' => null]);
+        Airport::factory()->create(['code' => 'SUB', 'photo_path' => null, 'photo_credit' => 'Stale credit']);
+
+        $this->getJson('/api/v1/photo-credits')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0', [
+                'code' => 'JED',
+                'city' => 'Jeddah',
+                'credit' => 'Sammy Six · CC BY 2.0',
+                'source_url' => 'https://commons.wikimedia.org/wiki/File:Floating_Mosque.jpg',
+            ]);
+    }
 }

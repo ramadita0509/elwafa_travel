@@ -3,8 +3,10 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BankAccountController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DestinationController;
 use App\Http\Controllers\Api\V1\FlightTicketController;
+use App\Http\Controllers\Api\V1\PhotoCreditController;
 use App\Http\Controllers\Api\V1\UmrohPackageController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +24,8 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('/umroh-packages/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
     Route::get('/bank-accounts', BankAccountController::class)->name('bank-accounts.index');
     Route::get('/destinations', DestinationController::class)->name('destinations.index');
+    Route::get('/company', CompanyController::class)->name('company');
+    Route::get('/photo-credits', PhotoCreditController::class)->name('photo-credits.index');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
