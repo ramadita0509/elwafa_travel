@@ -2,6 +2,8 @@
 import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import PartnerAirlines from '@/Components/PartnerAirlines.vue';
+import PromoCarousel from '@/Components/PromoCarousel.vue';
 import FlightSearchForm from '@/Components/FlightSearchForm.vue';
 import FlightTicketCard from '@/Components/FlightTicketCard.vue';
 import InputError from '@/Components/InputError.vue';
@@ -12,6 +14,8 @@ const props = defineProps({
     selectedMonth: String,
     flightTickets: Object,
     umrohPackages: Object,
+    promoBanners: Array,
+    partners: Array,
     searchOptions: Object,
     umrohSearchOptions: Object,
 });
@@ -52,15 +56,35 @@ const tabClass = (active) => active
 
 <template>
     <AppLayout title="Tiket Pesawat & Paket Umroh">
-        <section class="bg-brand-900 text-white">
-            <div class="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 pb-24 pt-[72px]">
-                <h1 class="text-4xl font-extrabold leading-tight sm:text-5xl">Tiket Pesawat &amp; Paket Umroh</h1>
-                <p class="text-lg leading-relaxed text-brand-200">Pilih jadwal, booking, bayar via transfer.</p>
+        <section class="relative isolate overflow-hidden bg-brand-950 text-white">
+            <img src="/images/umroh/makkah.jpg" alt="" class="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover opacity-60 md:w-[62%]" />
+            <div class="absolute inset-0 -z-10 bg-gradient-to-r from-brand-950 via-brand-950/90 to-brand-900/30 md:via-brand-950/80" aria-hidden="true"></div>
+            <div class="bg-star-pattern absolute inset-0 -z-10 [mask-image:linear-gradient(to_right,black,transparent_75%)]" aria-hidden="true"></div>
+            <div class="absolute -bottom-40 -left-24 -z-10 size-[520px] rounded-full bg-gold-500/40 blur-[120px]" aria-hidden="true"></div>
+            <div class="absolute -right-20 -top-32 -z-10 size-[380px] rounded-full bg-brand-500/40 blur-[110px]" aria-hidden="true"></div>
+
+            <svg class="pointer-events-none absolute bottom-24 right-[8%] -z-10 hidden h-40 w-[440px] lg:block" viewBox="0 0 440 160" fill="none" aria-hidden="true">
+                <path d="M4 150 C 120 140, 260 110, 400 24" stroke="#FFA03A" stroke-width="2.5" stroke-dasharray="2 10" stroke-linecap="round" />
+                <path transform="translate(392 14) rotate(58) scale(1.3)" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#FFA03A" />
+            </svg>
+
+            <div class="mx-auto flex max-w-[1200px] flex-col gap-5 px-6 pb-28 pt-[72px]">
+                <span class="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-gold-300 ring-1 ring-white/15 backdrop-blur">
+                    <span class="size-1.5 rounded-full bg-gold-400"></span>
+                    Your Ticketing Solution
+                </span>
+                <h1 class="max-w-[640px] text-4xl font-extrabold leading-tight sm:text-5xl">
+                    Tiket Pesawat &amp;
+                    <span class="bg-gradient-to-r from-gold-300 to-gold-500 bg-clip-text text-transparent">Paket Umroh</span>
+                </h1>
+                <p class="max-w-[520px] text-lg leading-relaxed text-white/80">Pilih jadwal, booking, bayar via transfer.</p>
             </div>
+
+            <div class="absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-gold-500 via-gold-300 to-brand-500" aria-hidden="true"></div>
         </section>
 
-        <div class="mx-auto -mt-16 max-w-[1200px] px-6">
-            <div class="rounded-[18px] bg-white px-6 pb-6 pt-2 shadow-[0_16px_40px_rgba(10,63,55,0.14)]">
+        <div class="relative z-10 mx-auto -mt-16 max-w-[1200px] px-6">
+            <div class="rounded-[18px] bg-white px-6 pb-6 pt-2 shadow-[0_16px_40px_rgba(7,31,74,0.16)]">
                 <div role="tablist" aria-label="Jenis produk" class="mb-5 flex gap-2 border-b border-ink-200">
                     <button type="button" role="tab" :aria-selected="tab === 'tiket'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'tiket')" @click="tab = 'tiket'">Tiket Pesawat</button>
                     <button type="button" role="tab" :aria-selected="tab === 'umroh'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'umroh')" @click="tab = 'umroh'">Paket Umroh</button>
@@ -86,29 +110,34 @@ const tabClass = (active) => active
             </div>
         </div>
 
-        <section class="mx-auto max-w-[1200px] px-6 pt-16">
-            <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <PromoCarousel :banners="promoBanners" />
+
+        <section id="tiket-tersedia" class="mx-auto max-w-[1200px] scroll-mt-24 px-6 pt-16">
+            <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <h2 class="mb-1.5 text-3xl font-extrabold">Tiket tersedia</h2>
-                    <p class="text-ink-500">Pilih bulan keberangkatan untuk melihat seat yang masih ada.</p>
+                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Seat grup</p>
+                    <h2 class="text-3xl font-extrabold text-brand-900">Tiket tersedia</h2>
                 </div>
-                <Link :href="route('flight-tickets.index', selectedMonth ? { month: selectedMonth } : {})" class="font-bold text-brand-700 hover:text-brand-900">Lihat semua tiket</Link>
+                <Link :href="route('flight-tickets.index', selectedMonth ? { month: selectedMonth } : {})" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
+                    Lihat semua tiket
+                    <svg class="size-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </Link>
             </div>
 
-            <div v-if="searchOptions.months.length" role="group" aria-label="Bulan keberangkatan" class="mb-5 flex flex-wrap gap-2">
+            <div v-if="searchOptions.months.length" role="group" aria-label="Bulan keberangkatan" class="-mx-6 mb-6 flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                     v-for="month in searchOptions.months"
                     :key="month.value"
                     type="button"
                     :aria-pressed="month.value === props.selectedMonth"
-                    class="min-h-11 rounded-full border px-4 py-2.5 text-sm transition"
+                    class="flex min-w-[104px] shrink-0 flex-col items-start rounded-xl border px-4 py-2.5 text-start transition"
                     :class="month.value === props.selectedMonth
-                        ? 'border-brand-700 bg-brand-700 font-bold text-white'
-                        : 'border-ink-300 bg-white font-semibold text-ink-900 hover:border-brand-700'"
+                        ? 'border-brand-800 bg-brand-800 text-white shadow-[0_8px_20px_rgba(7,31,74,0.18)]'
+                        : 'border-ink-200 bg-white text-ink-900 hover:border-brand-300'"
                     @click="pickMonth(month.value)"
                 >
-                    {{ month.short_label }}
-                    <span class="font-medium" :class="month.value === props.selectedMonth ? 'opacity-80' : 'text-ink-500'">· {{ month.count }} jadwal</span>
+                    <span class="text-sm font-extrabold">{{ month.short_label }}</span>
+                    <span class="text-xs" :class="month.value === props.selectedMonth ? 'text-gold-300' : 'text-ink-500'">{{ month.count }} jadwal</span>
                 </button>
             </div>
 
@@ -132,6 +161,8 @@ const tabClass = (active) => active
             <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Paket umroh berikutnya segera hadir.</p>
         </section>
 
+        <PartnerAirlines :partners="partners" />
+
         <section id="cara-pesan" class="mx-auto max-w-[1200px] scroll-mt-24 px-6 pt-[72px]">
             <h2 class="mb-6 text-3xl font-extrabold">Cara memesan</h2>
             <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -147,7 +178,7 @@ const tabClass = (active) => active
         </section>
 
         <section id="cek-booking" class="mx-auto max-w-[1200px] scroll-mt-24 px-6 py-[72px]">
-            <div class="flex flex-wrap items-center justify-between gap-6 rounded-[20px] bg-brand-700 p-8 text-white">
+            <div class="flex flex-wrap items-center justify-between gap-6 rounded-[20px] bg-gradient-to-r from-brand-800 to-brand-600 p-8 text-white">
                 <div class="max-w-[460px]">
                     <h2 class="mb-2 text-[26px] font-extrabold">Sudah pesan? Cek status booking</h2>
                     <p class="leading-normal text-brand-200">Masukkan kode booking dan nomor WhatsApp yang dipakai saat memesan.</p>

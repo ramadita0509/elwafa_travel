@@ -81,6 +81,7 @@ class AdminPanelAccessTest extends TestCase
             'rekening bank' => ['/admin/bank-accounts'],
             'maskapai' => ['/admin/airlines'],
             'bandara' => ['/admin/airports'],
+            'banner promo' => ['/admin/promo-banners'],
         ];
     }
 

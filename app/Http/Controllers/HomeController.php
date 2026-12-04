@@ -6,7 +6,9 @@ use App\Actions\Catalog\FlightSearchOptions;
 use App\Actions\Catalog\UmrohSearchOptions;
 use App\Http\Resources\FlightTicketResource;
 use App\Http\Resources\UmrohPackageResource;
+use App\Models\Airline;
 use App\Models\FlightTicket;
+use App\Models\PromoBanner;
 use App\Models\UmrohPackage;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -43,6 +45,13 @@ class HomeController extends Controller
                     ->limit(3)
                     ->get(),
             ),
+            'promoBanners' => PromoBanner::active()->get()->map(fn (PromoBanner $banner): array => [
+                'id' => $banner->id,
+                'title' => $banner->title,
+                'image_url' => $banner->imageUrl(),
+                'link_url' => $banner->link_url,
+            ]),
+            'partners' => Airline::query()->whereHas('flightTickets')->orWhereHas('umrohPackages')->orderBy('name')->get(['code', 'name']),
             'searchOptions' => $flightOptions,
             'umrohSearchOptions' => $umrohSearchOptions->handle(),
         ]);

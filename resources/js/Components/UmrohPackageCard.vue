@@ -10,7 +10,7 @@ const hotelLabel = (hotel) => (hotel.stars ? `Bintang ${hotel.stars}` : hotel.na
 </script>
 
 <template>
-    <article class="flex flex-col overflow-hidden rounded-[18px] border border-ink-200 bg-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(14,90,77,0.12)]">
+    <article class="flex flex-col overflow-hidden rounded-[18px] border border-ink-200 bg-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(7,31,74,0.12)]">
         <div class="relative flex h-[170px] items-end p-4">
             <img :src="umrohPackage.image_url" :alt="`Foto ${umrohPackage.name}`" loading="lazy" class="absolute inset-0 size-full object-cover" />
             <div class="absolute inset-0 bg-gradient-to-t from-brand-950/70 via-brand-950/10 to-transparent" aria-hidden="true" />
