@@ -7,10 +7,12 @@ use App\Models\Airport;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
@@ -49,6 +51,16 @@ class AirportResource extends Resource
                     ->label('Nama bandara')
                     ->required()
                     ->maxLength(255),
+                FileUpload::make('photo_path')
+                    ->label('Foto kota tujuan')
+                    ->helperText('Tampil di kartu "Destinasi Populer" aplikasi Android. Foto lanskap, maks 4 MB.')
+                    ->image()
+                    ->imageEditor()
+                    ->disk('public')
+                    ->directory('airports')
+                    ->visibility('public')
+                    ->maxSize(4096)
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -57,6 +69,7 @@ class AirportResource extends Resource
         return $table
             ->defaultSort('code')
             ->columns([
+                ImageColumn::make('photo_path')->label('Foto')->disk('public')->square(),
                 TextColumn::make('code')->label('Kode')->weight('bold')->searchable(),
                 TextColumn::make('city')->label('Kota')->searchable(),
                 TextColumn::make('name')->label('Nama')->searchable(),

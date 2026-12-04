@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Airport;
 use App\Models\BankAccount;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApiCatalogTest extends TestCase
@@ -42,6 +44,52 @@ class ApiCatalogTest extends TestCase
             ->assertJsonPath('data.origins.0.code', 'SUB')
             ->assertJsonCount(1, 'data.origins')
             ->assertJsonPath('data.months.0.value', '2027-02');
+    }
+
+    public function test_facets_summarise_dates_and_airlines_for_the_searched_route(): void
+    {
+        FlightTicket::factory()->count(2)->sequence(['price_adult' => 14_000_000], ['price_adult' => 12_000_000])
+            ->create(['destination_code' => 'JED', 'departure_date' => '2027-02-10']);
+        FlightTicket::factory()->create(['destination_code' => 'JED', 'departure_date' => '2027-02-12', 'price_adult' => 13_000_000]);
+        FlightTicket::factory()->create(['destination_code' => 'MED', 'departure_date' => '2027-02-10']);
+
+        $response = $this->getJson('/api/v1/flight-tickets/facets?destination=jed');
+
+        $response->assertOk()
+            ->assertJsonPath('data.total', 3)
+            ->assertJsonPath('data.dates.0', ['date' => '2027-02-10', 'count' => 2, 'lowest_price' => 12_000_000])
+            ->assertJsonPath('data.dates.1.date', '2027-02-12')
+            ->assertJsonPath('data.price', ['min' => 12_000_000, 'max' => 14_000_000]);
+    }
+
+    public function test_facets_reject_an_invalid_filter_with_422(): void
+    {
+        $this->getJson('/api/v1/flight-tickets/facets?month=Februari')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('month');
+    }
+
+    public function test_destinations_list_bookable_routes_busiest_first_with_photo_and_lowest_price(): void
+    {
+        Airport::factory()->create(['code' => 'JED', 'city' => 'Jeddah', 'photo_path' => 'airports/jeddah.jpg']);
+        Airport::factory()->create(['code' => 'MED', 'city' => 'Madinah', 'photo_path' => null]);
+        FlightTicket::factory()->count(2)->sequence(['price_adult' => 15_000_000], ['price_adult' => 12_500_000])
+            ->create(['destination_code' => 'JED']);
+        FlightTicket::factory()->create(['destination_code' => 'MED', 'price_adult' => 9_000_000]);
+        FlightTicket::factory()->inactive()->create(['destination_code' => 'KUL']);
+        FlightTicket::factory()->departed()->create(['destination_code' => 'DXB']);
+
+        $response = $this->getJson('/api/v1/destinations');
+
+        $response->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.code', 'JED')
+            ->assertJsonPath('data.0.city', 'Jeddah')
+            ->assertJsonPath('data.0.ticket_count', 2)
+            ->assertJsonPath('data.0.starting_price', 12_500_000)
+            ->assertJsonPath('data.0.photo_url', Storage::disk('public')->url('airports/jeddah.jpg'))
+            ->assertJsonPath('data.1.code', 'MED')
+            ->assertJsonPath('data.1.photo_url', null);
     }
 
     public function test_hidden_products_are_not_found(): void

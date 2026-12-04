@@ -5,6 +5,7 @@ namespace App\Models;
 use Database\Factories\AirportFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Airport extends Model
 {
@@ -18,5 +19,14 @@ class Airport extends Model
         'code',
         'name',
         'city',
+        'photo_path',
     ];
+
+    /**
+     * The destination photo uploaded by an admin, shown on the mobile app's home screen.
+     */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? Storage::disk('public')->url($this->photo_path) : null;
+    }
 }

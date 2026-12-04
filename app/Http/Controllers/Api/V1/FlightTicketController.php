@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Catalog\FlightSearchFacets;
 use App\Actions\Catalog\FlightSearchOptions;
 use App\Enums\TicketStatus;
 use App\Http\Controllers\Controller;
@@ -29,6 +30,14 @@ class FlightTicketController extends Controller
     public function searchOptions(FlightSearchOptions $searchOptions): JsonResponse
     {
         return response()->json(['data' => $searchOptions->handle()]);
+    }
+
+    /**
+     * Departure dates with their lowest fare, airlines and fare range for the current search.
+     */
+    public function facets(ListFlightTicketsRequest $request, FlightSearchFacets $facets): JsonResponse
+    {
+        return response()->json(['data' => $facets->handle($request->filters())]);
     }
 
     public function show(FlightTicket $flightTicket): FlightTicketResource

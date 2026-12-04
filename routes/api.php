@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BankAccountController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\DestinationController;
 use App\Http\Controllers\Api\V1\FlightTicketController;
 use App\Http\Controllers\Api\V1\UmrohPackageController;
 use Illuminate\Support\Facades\Route;
@@ -15,10 +16,12 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     Route::get('/flight-tickets', [FlightTicketController::class, 'index'])->name('flight-tickets.index');
     Route::get('/flight-tickets/search-options', [FlightTicketController::class, 'searchOptions'])->name('flight-tickets.search-options');
+    Route::get('/flight-tickets/facets', [FlightTicketController::class, 'facets'])->name('flight-tickets.facets');
     Route::get('/flight-tickets/{flightTicket}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
     Route::get('/umroh-packages', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
     Route::get('/umroh-packages/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
     Route::get('/bank-accounts', BankAccountController::class)->name('bank-accounts.index');
+    Route::get('/destinations', DestinationController::class)->name('destinations.index');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
