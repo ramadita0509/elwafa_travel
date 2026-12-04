@@ -33,7 +33,7 @@ class ImportInventory extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    private const string DISK = 'local';
+    private const DISK = 'local';
 
     private const array ACTION_LABELS = [
         'create' => ['Baru', 'success'],

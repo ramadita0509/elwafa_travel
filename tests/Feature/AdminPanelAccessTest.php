@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Filament\Resources\Customers\Pages\ListCustomers;
+use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -14,7 +18,7 @@ class AdminPanelAccessTest extends TestCase
 
     public function test_customers_cannot_open_the_admin_panel(): void
     {
-        $customer = User::factory()->create();
+        $customer = Customer::factory()->create();
 
         $this->actingAs($customer, 'admin')->get('/admin')->assertForbidden();
     }
@@ -38,7 +42,7 @@ class AdminPanelAccessTest extends TestCase
 
     public function test_logging_out_of_the_admin_panel_keeps_the_website_session(): void
     {
-        $customer = User::factory()->create();
+        $customer = Customer::factory()->create();
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($customer, 'web')->actingAs($admin, 'admin')
@@ -50,7 +54,7 @@ class AdminPanelAccessTest extends TestCase
 
     public function test_logging_out_of_the_website_keeps_the_admin_session(): void
     {
-        $customer = User::factory()->create();
+        $customer = Customer::factory()->create();
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin, 'admin')->actingAs($customer, 'web')
@@ -77,6 +81,7 @@ class AdminPanelAccessTest extends TestCase
             'paket umroh' => ['/admin/umroh-packages'],
             'tambah paket' => ['/admin/umroh-packages/create'],
             'pesanan' => ['/admin/bookings'],
+            'pelanggan' => ['/admin/customers'],
             'import' => ['/admin/import-inventory'],
             'rekening bank' => ['/admin/bank-accounts'],
             'maskapai' => ['/admin/airlines'],
@@ -99,5 +104,23 @@ class AdminPanelAccessTest extends TestCase
 
         $this->actingAs($admin, 'admin')->get('/admin/users')->assertForbidden();
         $this->actingAs($superAdmin, 'admin')->get('/admin/users')->assertOk();
+    }
+
+    public function test_admin_and_customer_directories_show_only_their_own_account_types(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $superAdmin = User::factory()->superAdmin()->create();
+        $customer = Customer::factory()->create();
+
+        $this->actingAs($admin, 'admin')->get('/admin/customers')->assertOk();
+
+        Livewire::test(ListCustomers::class)
+            ->assertSee($customer->email)
+            ->assertDontSee($admin->email);
+
+        $this->actingAs($superAdmin, 'admin');
+        Livewire::test(ManageUsers::class)
+            ->assertSee($admin->email)
+            ->assertDontSee($customer->email);
     }
 }

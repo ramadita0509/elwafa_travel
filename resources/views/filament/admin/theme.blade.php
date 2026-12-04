@@ -7,6 +7,15 @@
 
     .fi-body { background-color: #F3F5F9; color: #121A2B; }
 
+    .booking-table-pinned-cell {
+        position: sticky;
+        background-color: #FFFFFF;
+    }
+    .fi-ta-cell.booking-table-pinned-cell { z-index: 20; }
+    .fi-ta-header-cell.booking-table-pinned-cell { z-index: 30; }
+    .booking-table-pinned-code { inset-inline-start: 0; }
+    .dark .booking-table-pinned-cell { background-color: #111827; }
+
     .fi-body .fi-sidebar {
         background-color: #071F4A;
         background-image:

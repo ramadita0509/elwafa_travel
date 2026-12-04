@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\User;
+use App\Models\Customer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -51,7 +51,7 @@ class BookingCheckTest extends TestCase
 
     public function test_the_owner_is_sent_to_the_full_booking_page(): void
     {
-        $customer = User::factory()->create();
+        $customer = Customer::factory()->create();
         $booking = Booking::factory()->for($customer)->create();
 
         $this->actingAs($customer)->get("/cek-booking/{$booking->code}")->assertRedirect("/booking-saya/{$booking->code}");

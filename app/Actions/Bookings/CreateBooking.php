@@ -7,6 +7,7 @@ use App\Enums\PassengerType;
 use App\Enums\RoomType;
 use App\Enums\UserRole;
 use App\Models\Booking;
+use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use App\Models\User;
@@ -28,9 +29,9 @@ class CreateBooking
      * @param  array{contact_name: string, contact_phone: string, contact_email?: string|null, notes?: string|null}  $contact
      * @param  list<array{type: string, title: string, first_name: string, last_name?: string|null, birth_date?: string|null, nationality?: string|null, passport_number?: string|null, passport_expiry?: string|null}>  $passengers
      */
-    public function handle(User $user, FlightTicket|UmrohPackage $product, array $contact, array $passengers, ?RoomType $roomType = null): Booking
+    public function handle(Customer $customer, FlightTicket|UmrohPackage $product, array $contact, array $passengers, ?RoomType $roomType = null): Booking
     {
-        $booking = DB::transaction(function () use ($user, $product, $contact, $passengers, $roomType): Booking {
+        $booking = DB::transaction(function () use ($customer, $product, $contact, $passengers, $roomType): Booking {
             $product = $product->newQuery()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
             $counts = collect(PassengerType::cases())
@@ -51,7 +52,7 @@ class CreateBooking
 
             $booking = Booking::create([
                 'code' => Booking::generateCode(),
-                'user_id' => $user->id,
+                'customer_id' => $customer->id,
                 'bookable_type' => $product->getMorphClass(),
                 'bookable_id' => $product->getKey(),
                 'contact_name' => $contact['contact_name'],

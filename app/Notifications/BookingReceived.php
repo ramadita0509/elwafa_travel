@@ -28,7 +28,7 @@ class BookingReceived extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $booking = $this->booking->loadMissing(['bookable', 'user']);
+        $booking = $this->booking->loadMissing(['bookable', 'customer']);
 
         return (new MailMessage)
             ->subject("Pesanan baru {$booking->code} - {$booking->productLabel()}")

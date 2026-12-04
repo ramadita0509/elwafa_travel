@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\UserRole;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,8 +31,7 @@ class ApiAuthTest extends TestCase
             ->assertJsonPath('user.phone', '081234567890');
         $this->assertNotEmpty($response->json('token'));
 
-        $user = User::sole();
-        $this->assertSame(UserRole::Customer, $user->fresh()->role);
+        $user = Customer::sole();
         $this->assertSame('Pixel 8', $user->tokens()->sole()->name);
     }
 
@@ -49,13 +48,13 @@ class ApiAuthTest extends TestCase
             'device_name' => 'Pixel 8',
         ])->assertCreated();
 
-        Notification::assertSentTo(User::sole(), VerifyEmail::class);
+        Notification::assertSentTo(Customer::sole(), VerifyEmail::class);
     }
 
     public function test_an_unverified_customer_can_ask_for_a_new_verification_link(): void
     {
         Notification::fake();
-        Sanctum::actingAs($customer = User::factory()->unverified()->create());
+        Sanctum::actingAs($customer = Customer::factory()->unverified()->create());
 
         $this->postJson('/api/v1/auth/email/verification-notification')->assertAccepted();
 
@@ -65,7 +64,7 @@ class ApiAuthTest extends TestCase
     public function test_a_verified_customer_is_not_sent_another_link(): void
     {
         Notification::fake();
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(Customer::factory()->create());
 
         $this->postJson('/api/v1/auth/email/verification-notification')->assertOk();
 
@@ -83,12 +82,13 @@ class ApiAuthTest extends TestCase
             'role' => 'super_admin',
         ])->assertCreated();
 
-        $this->assertSame(UserRole::Customer, User::sole()->fresh()->role);
+        $this->assertDatabaseHas('customers', ['email' => 'penyusup@example.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'penyusup@example.com']);
     }
 
     public function test_a_customer_logs_in_with_the_right_password(): void
     {
-        $user = User::factory()->create();
+        $user = Customer::factory()->create();
 
         $response = $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password', 'device_name' => 'iPhone']);
 
@@ -98,7 +98,7 @@ class ApiAuthTest extends TestCase
 
     public function test_a_wrong_password_is_rejected(): void
     {
-        $user = User::factory()->create();
+        $user = Customer::factory()->create();
 
         $response = $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'salah', 'device_name' => 'iPhone']);
 
@@ -118,7 +118,7 @@ class ApiAuthTest extends TestCase
 
     public function test_accounts_with_two_factor_authentication_cannot_get_a_token(): void
     {
-        $user = User::factory()->create(['two_factor_secret' => encrypt('secret')]);
+        $user = Customer::factory()->create(['two_factor_secret' => encrypt('secret')]);
         $user->forceFill(['two_factor_confirmed_at' => now()])->save();
 
         $response = $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password', 'device_name' => 'iPhone']);
@@ -129,7 +129,7 @@ class ApiAuthTest extends TestCase
 
     public function test_logging_out_revokes_only_the_current_token(): void
     {
-        $user = User::factory()->create();
+        $user = Customer::factory()->create();
         $phoneToken = $user->createToken('phone')->plainTextToken;
         $user->createToken('tablet');
 
@@ -142,7 +142,7 @@ class ApiAuthTest extends TestCase
     {
         $this->getJson('/api/v1/me')->assertUnauthorized();
 
-        Sanctum::actingAs($user = User::factory()->create());
+        Sanctum::actingAs($user = Customer::factory()->create());
         $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.email', $user->email);
     }
 }

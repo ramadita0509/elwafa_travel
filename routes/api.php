@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BankAccountController;
+use App\Http\Controllers\Api\V1\BookingCheckController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DestinationController;
@@ -26,6 +27,9 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('/destinations', DestinationController::class)->name('destinations.index');
     Route::get('/company', CompanyController::class)->name('company');
     Route::get('/photo-credits', PhotoCreditController::class)->name('photo-credits.index');
+    Route::post('/bookings/check', BookingCheckController::class)
+        ->middleware('throttle:booking-check')
+        ->name('bookings.check');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');

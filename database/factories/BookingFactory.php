@@ -48,4 +48,14 @@ class BookingFactory extends Factory
     {
         return $this->state(['status' => BookingStatus::WaitingVerification]);
     }
+
+    public function paid(): static
+    {
+        return $this->state([
+            'status' => BookingStatus::Paid,
+            'paid_at' => now(),
+            'expires_at' => null,
+            'invoice_number' => 'INV-'.now()->format('Ym').'-'.fake()->unique()->numerify('####'),
+        ]);
+    }
 }

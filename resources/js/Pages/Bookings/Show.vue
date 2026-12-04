@@ -135,6 +135,21 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                     </div>
                 </section>
 
+                <!-- Airline PNR, handed over once the booking is paid -->
+                <section v-if="booking.pnr" class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700 p-5 text-white">
+                    <div class="absolute -bottom-16 -right-10 size-48 rounded-full bg-gold-500/30 blur-3xl" aria-hidden="true"></div>
+                    <div class="relative flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-[0.14em] text-gold-300">Kode PNR maskapai</p>
+                            <p class="mt-1 font-mono text-[32px] font-extrabold leading-none tracking-[0.2em]">{{ booking.pnr }}</p>
+                        </div>
+                        <CopyButton :value="booking.pnr" label="Salin PNR" on-dark />
+                    </div>
+                    <p class="relative mt-4 border-t border-white/15 pt-3 text-sm leading-relaxed text-white/85">
+                        Tunjukkan kode PNR ini beserta paspor/KTP saat check-in di bandara untuk mendapatkan boarding pass.
+                    </p>
+                </section>
+
                 <template v-if="booking.accepts_payment_proof">
                     <div v-if="latestRejection" class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
                         <p class="font-bold">Bukti transfer sebelumnya ditolak</p>
@@ -210,8 +225,19 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                 </section>
 
                 <section v-else-if="booking.status.value === 'paid'" class="rounded-2xl border border-brand-200 bg-brand-50 p-5">
-                    <p class="font-bold text-brand-900">Pembayaran lunas</p>
-                    <p class="mt-1 text-sm text-brand-800">Terima kasih! Tim kami akan menghubungi Anda untuk dokumen perjalanan.</p>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="font-bold text-brand-900">Pembayaran lunas</p>
+                            <p v-if="booking.invoice_number" class="mt-0.5 font-mono text-xs font-bold text-brand-700">No. Invoice: {{ booking.invoice_number }}</p>
+                            <p class="mt-1 text-sm text-brand-800">Terima kasih! Tim kami akan menghubungi Anda untuk dokumen perjalanan.</p>
+                        </div>
+                        <Link
+                            :href="route('bookings.invoice', booking.code)"
+                            class="inline-flex items-center rounded-[10px] bg-brand-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900"
+                        >
+                            Lihat &amp; Cetak Invoice
+                        </Link>
+                    </div>
                 </section>
 
                 <section v-else class="rounded-2xl border border-ink-200 bg-ink-100 p-5">
@@ -224,7 +250,28 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                     <h2 class="font-bold text-ink-900">Detail booking</h2>
                     <div v-if="booking.product" class="mt-3">
                         <p class="font-semibold text-ink-900">{{ booking.product.title }}</p>
-                        <p class="text-ink-500">{{ booking.product.subtitle }} · Berangkat {{ formatDateShort(booking.product.departure_date) }}</p>
+                        <p class="text-ink-500">{{ booking.product.subtitle }}</p>
+                        <div v-if="booking.product.type === 'flight_ticket'" class="mt-2 space-y-1 text-ink-600">
+                            <p>
+                                Pergi · {{ booking.product.departure_flight_number }} · {{ formatDateShort(booking.product.departure_date) }}
+                            </p>
+                            <p>
+                                Berangkat {{ booking.product.departure_time }} · Perkiraan tiba {{ booking.product.arrival_time }}
+                            </p>
+                            <p>Transit: {{ booking.product.transit || 'Langsung' }}</p>
+                            <template v-if="booking.product.return_date">
+                                <p class="pt-1">
+                                    Pulang · {{ booking.product.return_flight_number }} · {{ formatDateShort(booking.product.return_date) }}
+                                </p>
+                                <p>
+                                    Berangkat {{ booking.product.return_departure_time || '—' }} ·
+                                    Perkiraan tiba {{ booking.product.return_arrival_time || '—' }}
+                                </p>
+                            </template>
+                        </div>
+                        <p v-else-if="booking.product.departure_date" class="text-ink-500">
+                            Berangkat {{ formatDateShort(booking.product.departure_date) }}
+                        </p>
                     </div>
 
                     <p class="mt-4 text-xs font-bold uppercase tracking-wide text-ink-500">Penumpang ({{ passengerCount }})</p>

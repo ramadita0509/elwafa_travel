@@ -16,7 +16,7 @@ Ada pesanan baru dari **{{ $booking->contact_name }}** yang menunggu pembayaran.
 | Batas bayar | {{ $booking->expires_at?->format('d/m/Y H:i') }} WIB |
 | Pemesan | {{ $booking->contact_name }} |
 | No. WhatsApp | {{ $booking->contact_phone }} |
-| Email | {{ $booking->contact_email ?? $booking->user?->email ?? '-' }} |
+| Email | {{ $booking->contact_email ?? $booking->customer?->email ?? '-' }} |
 @if ($booking->notes)
 | Catatan | {{ $booking->notes }} |
 @endif

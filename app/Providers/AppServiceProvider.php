@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Http\Controllers\Auth\AdminLogoutController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Models\Customer;
+use App\Models\CustomerPasskey;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use App\Models\User;
@@ -16,6 +18,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController as FortifyAuthenticatedSessionController;
+use Laravel\Passkeys\Passkeys;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -37,7 +40,11 @@ class AppServiceProvider extends ServiceProvider
             'flight_ticket' => FlightTicket::class,
             'umroh_package' => UmrohPackage::class,
             'user' => User::class,
+            'customer' => Customer::class,
         ]);
+
+        Passkeys::useUserModel(Customer::class);
+        Passkeys::usePasskeyModel(CustomerPasskey::class);
 
         $this->configureRateLimiting();
 
