@@ -18,7 +18,7 @@ class UmrohBookingTest extends TestCase
     {
         $package = UmrohPackage::factory()->create(['price_double' => 37_000_000]);
 
-        $this->actingAs(Customer::factory()->create())->post("/paket-umroh/{$package->id}/pesan", $this->payload('double', pilgrims: 2));
+        $this->actingAs(Customer::factory()->create())->post("/paket-umroh/{$package->slug}/pesan", $this->payload('double', pilgrims: 2));
 
         $booking = Booking::sole();
         $this->assertSame(RoomType::Double, $booking->room_type);
@@ -32,7 +32,7 @@ class UmrohBookingTest extends TestCase
     {
         $package = UmrohPackage::factory()->create(['price_triple' => null]);
 
-        $response = $this->actingAs(Customer::factory()->create())->post("/paket-umroh/{$package->id}/pesan", $this->payload('triple'));
+        $response = $this->actingAs(Customer::factory()->create())->post("/paket-umroh/{$package->slug}/pesan", $this->payload('triple'));
 
         $response->assertSessionHasErrors(['room_type' => 'Tipe kamar ini tidak tersedia untuk paket ini.']);
         $this->assertDatabaseEmpty('bookings');

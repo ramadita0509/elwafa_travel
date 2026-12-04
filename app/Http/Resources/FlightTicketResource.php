@@ -19,6 +19,7 @@ class FlightTicketResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'airline' => ['code' => $this->airline->code, 'name' => $this->airline->name],
             'trip_type' => ['value' => $this->trip_type->value, 'label' => $this->trip_type->getLabel()],
             'origin' => $this->airportSummary($this->origin_code, 'originAirport'),

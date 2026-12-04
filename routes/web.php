@@ -17,15 +17,15 @@ Route::get('/', HomeController::class)->name('home');
 Route::inertia('/profil-perusahaan', 'CompanyProfile')->name('company-profile');
 
 Route::get('/tiket-pesawat', [FlightTicketController::class, 'index'])->name('flight-tickets.index');
-Route::get('/tiket-pesawat/{flightTicket}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
+Route::get('/tiket-pesawat/{flightTicket:slug}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
 Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
-Route::get('/paket-umroh/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
+Route::get('/paket-umroh/{umrohPackage:slug}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
 Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
 Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
-Route::get('/admin/invoices/{booking}', [BookingController::class, 'adminInvoice'])
+Route::get('/admin/invoices/{booking:code}', [BookingController::class, 'adminInvoice'])
     ->middleware('auth:admin')
     ->name('admin.invoices.show');
-Route::get('/admin/invoices/{booking}/download', [BookingInvoiceDownloadController::class, 'admin'])
+Route::get('/admin/invoices/{booking:code}/download', [BookingInvoiceDownloadController::class, 'admin'])
     ->middleware('auth:admin')
     ->name('admin.invoices.download');
 
@@ -36,10 +36,10 @@ Route::middleware([
 ])->group(function () {
     Route::get('/dashboard', fn (): RedirectResponse => to_route('bookings.index'))->name('dashboard');
 
-    Route::get('/tiket-pesawat/{flightTicket}/pesan', [FlightBookingController::class, 'create'])->name('flight-bookings.create');
-    Route::post('/tiket-pesawat/{flightTicket}/pesan', [FlightBookingController::class, 'store'])->name('flight-bookings.store');
-    Route::get('/paket-umroh/{umrohPackage}/pesan', [UmrohBookingController::class, 'create'])->name('umroh-bookings.create');
-    Route::post('/paket-umroh/{umrohPackage}/pesan', [UmrohBookingController::class, 'store'])->name('umroh-bookings.store');
+    Route::get('/tiket-pesawat/{flightTicket:slug}/pesan', [FlightBookingController::class, 'create'])->name('flight-bookings.create');
+    Route::post('/tiket-pesawat/{flightTicket:slug}/pesan', [FlightBookingController::class, 'store'])->name('flight-bookings.store');
+    Route::get('/paket-umroh/{umrohPackage:slug}/pesan', [UmrohBookingController::class, 'create'])->name('umroh-bookings.create');
+    Route::post('/paket-umroh/{umrohPackage:slug}/pesan', [UmrohBookingController::class, 'store'])->name('umroh-bookings.store');
 
     Route::get('/booking-saya', [BookingController::class, 'index'])->name('bookings.index');
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');

@@ -63,9 +63,9 @@ const returnLabel = computed(() => props.ticket.return_date
                 <p class="text-[11px] text-ink-500">Mulai / orang</p>
                 <p class="text-lg font-extrabold text-brand-900">{{ formatRupiah(ticket.prices.adult) }}</p>
             </div>
-            <Link :href="route('flight-bookings.create', ticket.id)" class="rounded-[10px] bg-gold-500 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-gold-600">Pesan</Link>
+            <Link :href="route('flight-bookings.create', ticket.slug)" class="rounded-[10px] bg-gold-500 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-gold-600">Pesan</Link>
         </div>
 
-        <Link :href="route('flight-tickets.show', ticket.id)" class="absolute inset-x-0 top-0 h-[120px]" :aria-label="`Detail ${ticket.airline.name} ${ticket.origin.code} ke ${ticket.destination.code}`" />
+        <Link :href="route('flight-tickets.show', ticket.slug)" class="absolute inset-x-0 top-0 h-[120px]" :aria-label="`Detail ${ticket.airline.name} ${ticket.origin.code} ke ${ticket.destination.code}`" />
     </article>
 </template>

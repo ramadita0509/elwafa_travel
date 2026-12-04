@@ -18,7 +18,7 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
         <div class="flex min-w-0 items-center gap-3">
             <AirlineLogo :airline="ticket.airline" class="h-11 w-16 shrink-0" />
             <div class="min-w-0">
-                <Link :href="route('flight-tickets.show', ticket.id)" class="block truncate text-[15px] font-bold text-ink-900 hover:text-brand-700">{{ ticket.airline.name }}</Link>
+                <Link :href="route('flight-tickets.show', ticket.slug)" class="block truncate text-[15px] font-bold text-ink-900 hover:text-brand-700">{{ ticket.airline.name }}</Link>
                 <p class="truncate text-xs text-ink-500">{{ flightNumbers }} · {{ ticket.cabin_class }}</p>
                 <p class="truncate text-xs text-ink-500">PNR grup terkonfirmasi</p>
             </div>
@@ -55,7 +55,7 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
                 Sisa {{ ticket.available_seats }} seat
             </span>
             <p class="whitespace-nowrap text-xl font-extrabold text-brand-900">{{ formatRupiah(ticket.prices.adult) }}<span class="text-xs font-medium text-ink-500">/orang</span></p>
-            <Link :href="route('flight-bookings.create', ticket.id)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
+            <Link :href="route('flight-bookings.create', ticket.slug)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
         </div>
     </article>
 </template>
