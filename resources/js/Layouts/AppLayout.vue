@@ -6,6 +6,7 @@ import BrandLogo from '@/Components/BrandLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import FlashMessage from '@/Components/FlashMessage.vue';
+import WhatsAppFloat from '@/Components/WhatsAppFloat.vue';
 
 defineProps({
     title: String,
@@ -20,9 +21,12 @@ const whatsappUrl = computed(() => {
 
     return digits ? `https://wa.me/${digits}` : null;
 });
+const chatUrl = computed(() => whatsappUrl.value
+    && `${whatsappUrl.value}?text=${encodeURIComponent('Halo Elwafa, saya mau tanya tentang tiket / paket umroh.')}`);
 const showingMobileMenu = ref(false);
 
 const navigation = computed(() => [
+    { label: 'Beranda', href: route('home'), active: route().current('home') },
     { label: 'Tiket Pesawat', href: route('flight-tickets.index'), active: route().current('flight-tickets.*') },
     { label: 'Cek Booking', href: `${route('home')}#cek-booking`, active: route().current('bookings.check.*') },
     { label: 'Cara Pesan', href: `${route('home')}#cara-pesan`, active: false },
@@ -148,5 +152,7 @@ const logout = () => {
             </div>
             <div class="border-t border-white/10 py-4 text-center text-[13px]">© {{ new Date().getFullYear() }} Elwafa Tour &amp; Travel</div>
         </footer>
+
+        <WhatsAppFloat v-if="chatUrl" :href="chatUrl" />
     </div>
 </template>
