@@ -50,23 +50,23 @@ const submit = () => {
     <AppLayout title="Daftar Umroh">
         <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
             <Link :href="route('umroh-packages.show', umrohPackage.id)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail paket</Link>
-            <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-stone-900">Daftar {{ umrohPackage.name }}</h1>
+            <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-900">Daftar {{ umrohPackage.name }}</h1>
 
             <form class="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]" @submit.prevent="submit">
                 <div class="space-y-6">
-                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-                        <h2 class="font-bold text-stone-900">Tipe kamar</h2>
+                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
+                        <h2 class="font-bold text-ink-900">Tipe kamar</h2>
                         <div class="mt-4 grid gap-3 sm:grid-cols-3">
                             <label
                                 v-for="room in roomTypes"
                                 :key="room.value"
                                 class="cursor-pointer rounded-2xl p-4 ring-1 transition"
-                                :class="form.room_type === room.value ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-stone-200 hover:ring-brand-300'"
+                                :class="form.room_type === room.value ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-ink-200 hover:ring-brand-300'"
                             >
                                 <input v-model="form.room_type" type="radio" name="room_type" :value="room.value" class="sr-only" />
-                                <p class="font-semibold text-stone-800">{{ room.label }}</p>
+                                <p class="font-semibold text-ink-800">{{ room.label }}</p>
                                 <p class="mt-1 font-extrabold text-brand-700">{{ formatRupiah(room.price) }}</p>
-                                <p class="text-xs text-stone-500">per jamaah</p>
+                                <p class="text-xs text-ink-500">per jamaah</p>
                             </label>
                         </div>
                         <InputError :message="form.errors.room_type" class="mt-3" />
@@ -77,8 +77,8 @@ const submit = () => {
                         <InputError :message="form.errors.passengers" class="mt-3" />
                     </section>
 
-                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-                        <h2 class="font-bold text-stone-900">Data jamaah</h2>
+                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
+                        <h2 class="font-bold text-ink-900">Data jamaah</h2>
                         <div class="mt-4 space-y-4">
                             <PassengerFields
                                 v-for="(passenger, index) in form.passengers"
@@ -91,28 +91,28 @@ const submit = () => {
                         </div>
                     </section>
 
-                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-                        <h2 class="font-bold text-stone-900">Kontak pemesan</h2>
+                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
+                        <h2 class="font-bold text-ink-900">Kontak pemesan</h2>
                         <div class="mt-4">
                             <ContactFields :form="form" />
                         </div>
                     </section>
                 </div>
 
-                <aside class="h-fit rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200 lg:sticky lg:top-24">
-                    <p class="text-sm font-semibold text-stone-500">Ringkasan</p>
-                    <p class="mt-2 font-bold text-stone-900">{{ umrohPackage.name }}</p>
-                    <p class="text-sm text-stone-500">Berangkat {{ formatDate(umrohPackage.departure_date) }}</p>
+                <aside class="h-fit rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200 lg:sticky lg:top-24">
+                    <p class="text-sm font-semibold text-ink-500">Ringkasan</p>
+                    <p class="mt-2 font-bold text-ink-900">{{ umrohPackage.name }}</p>
+                    <p class="text-sm text-ink-500">Berangkat {{ formatDate(umrohPackage.departure_date) }}</p>
 
-                    <div class="mt-4 flex justify-between border-t border-stone-100 pt-4 text-sm">
+                    <div class="mt-4 flex justify-between border-t border-ink-100 pt-4 text-sm">
                         <span>{{ pilgrimCount }} × {{ selectedRoom?.label }}</span>
                         <span>{{ formatRupiah(total) }}</span>
                     </div>
-                    <div class="mt-4 flex items-end justify-between border-t border-stone-100 pt-4">
+                    <div class="mt-4 flex items-end justify-between border-t border-ink-100 pt-4">
                         <span class="font-semibold">Total</span>
                         <span class="text-xl font-extrabold text-brand-700">{{ formatRupiah(total) }}</span>
                     </div>
-                    <p class="mt-2 text-xs text-stone-500">Kode unik transfer ditambahkan setelah booking dibuat.</p>
+                    <p class="mt-2 text-xs text-ink-500">Kode unik transfer ditambahkan setelah booking dibuat.</p>
 
                     <button
                         type="submit"

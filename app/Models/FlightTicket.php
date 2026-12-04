@@ -8,6 +8,8 @@ use App\Enums\TicketStatus;
 use App\Enums\TripType;
 use App\Models\Concerns\HasSeatInventory;
 use Database\Factories\FlightTicketFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -109,6 +111,46 @@ class FlightTicket extends Model
             PassengerType::Adult => $this->price_adult,
             PassengerType::Child => $this->price_child ?? $this->price_adult,
             PassengerType::Infant => $this->price_infant,
+        };
+    }
+
+    /**
+     * Apply the catalog search filters: route, airline, departure month or date range, trip type,
+     * transit, price ceiling and party size.
+     *
+     * @param  array{origin?: string|null, destination?: string|null, month?: string|null, date_from?: string|null, date_to?: string|null, date?: string|null, airline?: string|null, airlines?: list<string>|null, trip_type?: string|null, stops?: list<string>|null, max_price?: int|string|null, passengers?: int|string|null}  $filters
+     */
+    #[Scope]
+    protected function matchingSearch(Builder $query, array $filters): Builder
+    {
+        $airlines = collect($filters['airlines'] ?? [])->push($filters['airline'] ?? null)->filter()->map(fn (string $code): string => strtoupper($code));
+        $stops = collect($filters['stops'] ?? [])->unique();
+
+        return $query
+            ->when($filters['origin'] ?? null, fn (Builder $query, string $origin) => $query->where('origin_code', strtoupper($origin)))
+            ->when($filters['destination'] ?? null, fn (Builder $query, string $destination) => $query->where('destination_code', strtoupper($destination)))
+            ->when($airlines->isNotEmpty(), fn (Builder $query) => $query->whereHas('airline', fn (Builder $query) => $query->whereIn('code', $airlines->all())))
+            ->departingInMonth($filters['month'] ?? null)
+            ->departingBetween($filters['date_from'] ?? null, $filters['date_to'] ?? null)
+            ->when($filters['date'] ?? null, fn (Builder $query, string $date) => $query->whereDate('departure_date', $date))
+            ->when($filters['trip_type'] ?? null, fn (Builder $query, string $tripType) => $query->where('trip_type', $tripType))
+            ->when($stops->count() === 1, fn (Builder $query) => $stops->first() === 'direct'
+                ? $query->where(fn (Builder $query) => $query->whereNull('transit')->orWhere('transit', ''))
+                : $query->whereNotNull('transit')->where('transit', '!=', ''))
+            ->when($filters['max_price'] ?? null, fn (Builder $query, int|string $maxPrice) => $query->where('price_adult', '<=', (int) $maxPrice))
+            ->withSeatsFor($filters['passengers'] ?? null);
+    }
+
+    /**
+     * Order catalog results: cheapest first, earliest departure first, or most seats left first.
+     */
+    #[Scope]
+    protected function sortedForCatalog(Builder $query, ?string $sort): Builder
+    {
+        return match ($sort) {
+            'earliest' => $query->orderBy('departure_date')->orderBy('departure_time'),
+            'seats' => $query->orderByRaw('total_seats - booked_seats desc')->orderBy('departure_date'),
+            default => $query->orderBy('price_adult')->orderBy('departure_date'),
         };
     }
 

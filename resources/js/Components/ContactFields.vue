@@ -5,8 +5,8 @@ defineProps({
     form: Object,
 });
 
-const inputClass = 'mt-1 block w-full rounded-xl border-stone-200 text-sm focus:border-brand-500 focus:ring-brand-500';
-const labelClass = 'block text-xs font-semibold text-stone-600';
+const inputClass = 'mt-1 block w-full rounded-xl border-ink-200 text-sm focus:border-brand-500 focus:ring-brand-500';
+const labelClass = 'block text-xs font-semibold text-ink-600';
 </script>
 
 <template>
@@ -27,7 +27,7 @@ const labelClass = 'block text-xs font-semibold text-stone-600';
             <InputError :message="form.errors.contact_email" class="mt-1" />
         </label>
         <label :class="[labelClass, 'sm:col-span-3']">
-            Catatan untuk kami <span class="font-normal text-stone-400">(opsional)</span>
+            Catatan untuk kami <span class="font-normal text-ink-400">(opsional)</span>
             <textarea v-model="form.notes" rows="2" :class="inputClass" maxlength="500" />
             <InputError :message="form.errors.notes" class="mt-1" />
         </label>

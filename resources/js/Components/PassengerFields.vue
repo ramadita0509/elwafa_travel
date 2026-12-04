@@ -15,13 +15,13 @@ const titles = {
     infant: ['Master', 'Miss'],
 };
 
-const inputClass = 'mt-1 block w-full rounded-xl border-stone-200 text-sm focus:border-brand-500 focus:ring-brand-500';
-const labelClass = 'block text-xs font-semibold text-stone-600';
+const inputClass = 'mt-1 block w-full rounded-xl border-ink-200 text-sm focus:border-brand-500 focus:ring-brand-500';
+const labelClass = 'block text-xs font-semibold text-ink-600';
 </script>
 
 <template>
-    <fieldset class="rounded-2xl border border-stone-200 p-4">
-        <legend class="px-1 text-sm font-bold text-stone-800">{{ heading }}</legend>
+    <fieldset class="rounded-2xl border border-ink-200 p-4">
+        <legend class="px-1 text-sm font-bold text-ink-800">{{ heading }}</legend>
 
         <div class="grid gap-3 sm:grid-cols-[120px_1fr_1fr]">
             <label :class="labelClass">
@@ -44,12 +44,12 @@ const labelClass = 'block text-xs font-semibold text-stone-600';
 
         <div class="mt-3 grid gap-3 sm:grid-cols-3">
             <label :class="labelClass">
-                Tanggal lahir <span v-if="!requireBirthDate" class="font-normal text-stone-400">(opsional)</span>
+                Tanggal lahir <span v-if="!requireBirthDate" class="font-normal text-ink-400">(opsional)</span>
                 <input v-model="passenger.birth_date" type="date" :class="inputClass" :required="requireBirthDate" />
                 <InputError :message="errors[`passengers.${index}.birth_date`]" class="mt-1" />
             </label>
             <label :class="labelClass">
-                No. paspor <span class="font-normal text-stone-400">(opsional)</span>
+                No. paspor <span class="font-normal text-ink-400">(opsional)</span>
                 <input v-model="passenger.passport_number" type="text" :class="inputClass" autocomplete="off" />
                 <InputError :message="errors[`passengers.${index}.passport_number`]" class="mt-1" />
             </label>
@@ -59,6 +59,6 @@ const labelClass = 'block text-xs font-semibold text-stone-600';
                 <InputError :message="errors[`passengers.${index}.passport_expiry`]" class="mt-1" />
             </label>
         </div>
-        <p class="mt-2 text-xs text-stone-400">Tulis nama persis seperti di paspor.</p>
+        <p class="mt-2 text-xs text-ink-400">Tulis nama persis seperti di paspor.</p>
     </fieldset>
 </template>

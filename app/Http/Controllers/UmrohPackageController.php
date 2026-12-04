@@ -2,37 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Catalog\FlightSearchOptions;
 use App\Enums\TicketStatus;
+use App\Http\Requests\ListUmrohPackagesRequest;
 use App\Http\Resources\UmrohPackageResource;
 use App\Models\UmrohPackage;
-use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UmrohPackageController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(ListUmrohPackagesRequest $request): Response
     {
-        $filters = $request->validate([
-            'month' => ['nullable', 'date_format:Y-m'],
-        ]);
-
         $packages = UmrohPackage::bookable()
+            ->matchingSearch($request->filters())
             ->with(['airline', 'departureAirport'])
-            ->when($filters['month'] ?? null, function ($query, string $month) {
-                $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-
-                return $query->whereBetween('departure_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()]);
-            })
             ->orderBy('departure_date')
             ->paginate(9)
             ->withQueryString();
 
         return Inertia::render('UmrohPackages/Index', [
             'packages' => UmrohPackageResource::collection($packages),
-            'filters' => (object) $filters,
-            'months' => FlightTicketController::monthOptions(UmrohPackage::bookable()->pluck('departure_date')),
+            'filters' => (object) $request->filters(),
+            'months' => FlightSearchOptions::months(UmrohPackage::bookable()->pluck('departure_date')),
         ]);
     }
 

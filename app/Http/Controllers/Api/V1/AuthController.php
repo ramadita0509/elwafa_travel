@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\Fortify\CreateNewUser;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\LoginRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Token authentication for the mobile app. Each device gets its own Sanctum token.
+ */
+class AuthController extends Controller
+{
+    public function register(Request $request, CreateNewUser $createNewUser): JsonResponse
+    {
+        $request->validate(['device_name' => ['required', 'string', 'max:100']]);
+
+        $user = $createNewUser->create($request->only(['name', 'email', 'phone', 'password', 'password_confirmation']));
+
+        return $this->tokenResponse($user, $request->string('device_name')->toString(), Response::HTTP_CREATED);
+    }
+
+    public function login(LoginRequest $request): JsonResponse
+    {
+        $user = User::where('email', $request->validated('email'))->first();
+
+        if ($user === null || ! Hash::check($request->validated('password'), $user->password)) {
+            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+        }
+
+        if ($user->two_factor_confirmed_at !== null) {
+            throw ValidationException::withMessages(['email' => 'Akun dengan verifikasi dua langkah belum bisa masuk lewat aplikasi. Silakan masuk lewat website.']);
+        }
+
+        return $this->tokenResponse($user, $request->validated('device_name'));
+    }
+
+    public function logout(Request $request): Response
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->noContent();
+    }
+
+    public function me(Request $request): UserResource
+    {
+        return UserResource::make($request->user());
+    }
+
+    private function tokenResponse(User $user, string $deviceName, int $status = Response::HTTP_OK): JsonResponse
+    {
+        return response()->json([
+            'token' => $user->createToken($deviceName)->plainTextToken,
+            'user' => UserResource::make($user),
+        ], $status);
+    }
+}

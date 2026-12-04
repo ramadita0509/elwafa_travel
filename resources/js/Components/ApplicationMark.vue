@@ -1,7 +1,8 @@
 <template>
-    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="48" height="48" rx="14" fill="#06735d" />
-        <path d="M27.5 10.5a14 14 0 1 0 9.6 22.9A11.5 11.5 0 1 1 27.5 10.5Z" fill="#ecc654" />
-        <path d="m22 26.5 13-7.2c.9-.5 2 0 2.2 1 .1.6-.2 1.2-.7 1.5l-4.8 2.8 1.4 6.6-1.7 1-3-5.2-3.4 2 .1 2.6-1.2.7-1.6-3.3-3.1-1.6 1.1-.7 2.4.4Z" fill="#fff" />
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#0E5A4D" />
+        <g transform="translate(9 9)" stroke="#F2C76B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path transform="scale(0.9167)" d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+        </g>
     </svg>
 </template>

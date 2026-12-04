@@ -34,3 +34,21 @@ export function formatDateTime(value) {
         ? date.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
         : '-';
 }
+
+export function formatRupiahShort(amount) {
+    if (amount === null || amount === undefined) {
+        return '-';
+    }
+
+    if (amount >= 1_000_000) {
+        return `Rp${(amount / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
+    }
+
+    return formatRupiah(amount);
+}
+
+export function toIsoDate(date) {
+    const pad = (value) => String(value).padStart(2, '0');
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

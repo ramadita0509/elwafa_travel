@@ -16,11 +16,11 @@ const label = (text) => text.replace('&laquo;', '‹').replace('&raquo;', '›')
                 :href="link.url"
                 preserve-scroll
                 class="min-w-10 rounded-lg px-3 py-2 text-center text-sm font-semibold"
-                :class="link.active ? 'bg-brand-700 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-brand-300'"
+                :class="link.active ? 'bg-brand-700 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-200 hover:ring-brand-300'"
             >
                 {{ label(link.label) }}
             </Link>
-            <span v-else class="min-w-10 rounded-lg px-3 py-2 text-center text-sm text-stone-300">{{ label(link.label) }}</span>
+            <span v-else class="min-w-10 rounded-lg px-3 py-2 text-center text-sm text-ink-300">{{ label(link.label) }}</span>
         </template>
     </nav>
 </template>

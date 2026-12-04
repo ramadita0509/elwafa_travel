@@ -6,6 +6,8 @@ use App\Enums\RoomType;
 use App\Enums\TicketStatus;
 use App\Models\Concerns\HasSeatInventory;
 use Database\Factories\UmrohPackageFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -66,6 +68,20 @@ class UmrohPackage extends Model
             'price_double' => 'integer',
             'down_payment' => 'integer',
         ];
+    }
+
+    /**
+     * Apply the catalog search filters: departure airport, departure month and party size.
+     *
+     * @param  array{month?: string|null, origin?: string|null, pilgrims?: int|string|null}  $filters
+     */
+    #[Scope]
+    protected function matchingSearch(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when($filters['origin'] ?? null, fn (Builder $query, string $origin) => $query->where('departure_airport_code', strtoupper($origin)))
+            ->departingInMonth($filters['month'] ?? null)
+            ->withSeatsFor($filters['pilgrims'] ?? null);
     }
 
     /**

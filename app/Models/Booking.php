@@ -103,6 +103,18 @@ class Booking extends Model
     }
 
     /**
+     * A short human name for what was booked, e.g. "Saudia CGK → JED" or the package name.
+     */
+    public function productLabel(): string
+    {
+        return match (true) {
+            $this->bookable instanceof FlightTicket => "{$this->bookable->airline->name} {$this->bookable->routeLabel()}",
+            $this->bookable instanceof UmrohPackage => $this->bookable->name,
+            default => '(produk dihapus)',
+        };
+    }
+
+    /**
      * Whether the customer can still upload a transfer receipt for this booking.
      */
     public function acceptsPaymentProof(): bool

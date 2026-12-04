@@ -6,7 +6,6 @@ use App\Enums\BookingStatus;
 use App\Filament\Resources\Bookings\Actions\BookingActions;
 use App\Models\Booking;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -82,10 +81,6 @@ class BookingsTable
 
     public static function productLabel(Booking $booking): string
     {
-        return match (true) {
-            $booking->bookable instanceof FlightTicket => "{$booking->bookable->airline->name} {$booking->bookable->routeLabel()}",
-            $booking->bookable instanceof UmrohPackage => $booking->bookable->name,
-            default => '(produk dihapus)',
-        };
+        return $booking->productLabel();
     }
 }

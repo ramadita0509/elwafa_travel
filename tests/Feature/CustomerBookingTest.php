@@ -45,6 +45,8 @@ class CustomerBookingTest extends TestCase
             ->component('Bookings/Show')
             ->where('booking.amount_due', 14_500_123)
             ->where('booking.accepts_payment_proof', true)
+            ->has('booking.passengers', 0)
+            ->has('booking.payment_proofs', 0)
             ->has('bankAccounts', 1)
             ->where('bankAccounts.0.account_number', $account->account_number));
     }

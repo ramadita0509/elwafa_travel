@@ -38,13 +38,13 @@ class BookingResource extends JsonResource
             'created_at' => $this->created_at->toIso8601String(),
             'accepts_payment_proof' => $this->acceptsPaymentProof(),
             'can_cancel' => $request->user()?->can('cancel', $this->resource) ?? false,
-            'passengers' => BookingPassengerResource::collection($this->whenLoaded('passengers')),
-            'payment_proofs' => PaymentProofResource::collection($this->whenLoaded('paymentProofs')),
+            'passengers' => $this->whenLoaded('passengers', fn (): array => BookingPassengerResource::collection($this->passengers)->resolve($request)),
+            'payment_proofs' => $this->whenLoaded('paymentProofs', fn (): array => PaymentProofResource::collection($this->paymentProofs)->resolve($request)),
         ];
     }
 
     /**
-     * @return array{type: string, title: string, subtitle: string, departure_date: string|null}|null
+     * @return array{type: string, id: int, title: string, subtitle: string, departure_date: string|null}|null
      */
     private function productSummary(): ?array
     {
@@ -53,12 +53,14 @@ class BookingResource extends JsonResource
         return match (true) {
             $product instanceof FlightTicket => [
                 'type' => 'flight_ticket',
+                'id' => $product->id,
                 'title' => "{$product->airline->name} · {$product->routeLabel()}",
                 'subtitle' => "{$product->departure_flight_number} · {$product->trip_type->getLabel()}",
                 'departure_date' => $product->departure_date->toDateString(),
             ],
             $product instanceof UmrohPackage => [
                 'type' => 'umroh_package',
+                'id' => $product->id,
                 'title' => $product->name,
                 'subtitle' => "{$product->duration_days} hari · {$product->airline->name}",
                 'departure_date' => $product->departure_date->toDateString(),

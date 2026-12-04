@@ -4,40 +4,70 @@ namespace App\Filament\Widgets;
 
 use App\Enums\TicketStatus;
 use App\Filament\Resources\FlightTickets\FlightTicketResource;
+use App\Filament\Resources\UmrohPackages\UmrohPackageResource;
 use App\Models\FlightTicket;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget;
+use App\Models\UmrohPackage;
+use Filament\Widgets\Widget;
+use Illuminate\Support\Collection;
 
-class UpcomingDepartures extends TableWidget
+/**
+ * The next flights and umroh packages to depart, with how full each one is.
+ */
+class UpcomingDepartures extends Widget
 {
+    public const int LIMIT = 6;
+
     protected static ?int $sort = 3;
+
+    protected static bool $isLazy = false;
 
     protected int|string|array $columnSpan = 'full';
 
-    protected static ?string $heading = 'Keberangkatan tiket terdekat';
+    protected string $view = 'filament.widgets.upcoming-departures';
 
-    public function table(Table $table): Table
+    /**
+     * @return Collection<int, array{name: string, detail: string, sold: int, total: int, percent: int, url: string}>
+     */
+    public function departures(): Collection
     {
-        return $table
-            ->query(
-                FlightTicket::query()
-                    ->with('airline')
-                    ->where('status', TicketStatus::Active)
-                    ->whereDate('departure_date', '>=', today())
-            )
-            ->defaultSort('departure_date')
-            ->paginated([5, 10])
-            ->recordUrl(fn (FlightTicket $record): string => FlightTicketResource::getUrl('edit', ['record' => $record]))
-            ->columns([
-                TextColumn::make('departure_date')->label('Berangkat')->date('d M Y'),
-                TextColumn::make('airline.name')->label('Maskapai')->description(fn (FlightTicket $record): string => $record->departure_flight_number),
-                TextColumn::make('origin_code')->label('Rute')->formatStateUsing(fn (FlightTicket $record): string => $record->routeLabel()),
-                TextColumn::make('pnr')->label('PNR'),
-                TextColumn::make('booked_seats')
-                    ->label('Terisi')
-                    ->formatStateUsing(fn (FlightTicket $record): string => "{$record->booked_seats} / {$record->total_seats} (".(int) round($record->booked_seats / max(1, $record->total_seats) * 100).'%)')
-                    ->color(fn (FlightTicket $record): string => $record->availableSeats() <= 5 ? 'warning' : 'gray'),
+        $flights = FlightTicket::query()
+            ->with('airline')
+            ->where('status', TicketStatus::Active)
+            ->whereDate('departure_date', '>=', today())
+            ->orderBy('departure_date')
+            ->limit(self::LIMIT)
+            ->get()
+            ->map(fn (FlightTicket $ticket): array => [
+                'date' => $ticket->departure_date,
+                'name' => "{$ticket->airline->name} · {$ticket->routeLabel()}",
+                'detail' => $ticket->departure_date->translatedFormat('j M Y')." · PNR {$ticket->pnr}",
+                'sold' => $ticket->booked_seats,
+                'total' => $ticket->total_seats,
+                'url' => FlightTicketResource::getUrl('edit', ['record' => $ticket]),
             ]);
+
+        $packages = UmrohPackage::query()
+            ->where('status', TicketStatus::Active)
+            ->whereDate('departure_date', '>=', today())
+            ->orderBy('departure_date')
+            ->limit(self::LIMIT)
+            ->get()
+            ->map(fn (UmrohPackage $package): array => [
+                'date' => $package->departure_date,
+                'name' => $package->name,
+                'detail' => $package->departure_date->translatedFormat('j M Y')." · Umroh {$package->duration_days} hari",
+                'sold' => $package->booked_seats,
+                'total' => $package->total_seats,
+                'url' => UmrohPackageResource::getUrl('edit', ['record' => $package]),
+            ]);
+
+        return $flights->concat($packages)
+            ->sortBy('date')
+            ->take(self::LIMIT)
+            ->map(fn (array $row): array => [
+                ...collect($row)->except('date')->all(),
+                'percent' => $row['total'] > 0 ? min(100, (int) round($row['sold'] / $row['total'] * 100)) : 0,
+            ])
+            ->values();
     }
 }

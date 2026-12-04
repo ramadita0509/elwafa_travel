@@ -10,7 +10,7 @@ const tones = {
     waiting_verification: 'bg-sky-50 text-sky-700 ring-sky-200',
     paid: 'bg-brand-50 text-brand-700 ring-brand-200',
     cancelled: 'bg-red-50 text-red-700 ring-red-200',
-    expired: 'bg-stone-100 text-stone-500 ring-stone-200',
+    expired: 'bg-ink-100 text-ink-500 ring-ink-200',
 };
 
 const tone = computed(() => tones[props.status.value] ?? tones.expired);

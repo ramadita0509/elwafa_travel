@@ -11,7 +11,9 @@ const props = defineProps({
 });
 
 const filterByMonth = (month) => {
-    router.get(route('umroh-packages.index'), month ? { month } : {}, { preserveState: true, preserveScroll: true });
+    const { month: _previous, ...otherFilters } = props.filters;
+
+    router.get(route('umroh-packages.index'), month ? { ...otherFilters, month } : otherFilters, { preserveState: true, preserveScroll: true });
 };
 
 const chipClass = (active) => active
@@ -45,8 +47,8 @@ const chipClass = (active) => active
             <div v-if="packages.data.length" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 <UmrohPackageCard v-for="item in packages.data" :key="item.id" :umroh-package="item" />
             </div>
-            <div v-else class="rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center">
-                <p class="font-semibold text-stone-700">Belum ada paket untuk bulan ini.</p>
+            <div v-else class="rounded-3xl border border-dashed border-ink-300 bg-white p-12 text-center">
+                <p class="font-semibold text-ink-700">Belum ada paket untuk bulan ini.</p>
             </div>
 
             <div class="mt-10">

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BookingCheckController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\FlightBookingController;
 use App\Http\Controllers\FlightTicketController;
@@ -17,6 +18,8 @@ Route::get('/tiket-pesawat', [FlightTicketController::class, 'index'])->name('fl
 Route::get('/tiket-pesawat/{flightTicket}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
 Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
 Route::get('/paket-umroh/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
+Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
+Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
 
 Route::middleware([
     'auth:sanctum',
@@ -36,6 +39,6 @@ Route::middleware([
     Route::get('/booking-saya/{booking:code}', [BookingController::class, 'show'])->name('bookings.show');
     Route::post('/booking-saya/{booking:code}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
     Route::post('/booking-saya/{booking:code}/bukti-transfer', [PaymentProofController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:payment-proofs')
         ->name('payment-proofs.store');
 });

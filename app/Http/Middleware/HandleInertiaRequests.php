@@ -37,6 +37,13 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
+            'company' => fn (): array => [
+                'whatsapp' => config('elwafa.whatsapp'),
+                'email' => config('elwafa.email'),
+                'address' => config('elwafa.address'),
+                'ppiu_license' => config('elwafa.ppiu_license'),
+                'office_hours' => config('elwafa.office_hours'),
+            ],
             'flash' => [
                 'success' => fn (): ?string => $request->session()->get('success'),
                 'error' => fn (): ?string => $request->session()->get('error'),
