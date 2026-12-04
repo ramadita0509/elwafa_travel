@@ -3,12 +3,14 @@
 namespace App\Filament\Resources\Bookings\Actions;
 
 use App\Actions\Bookings\ApproveBookingPayment;
+use App\Actions\Bookings\BookingCustomerNotifier;
 use App\Actions\Bookings\CancelBooking;
 use App\Actions\Bookings\RejectBookingPayment;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
@@ -63,7 +65,61 @@ class BookingActions
             ->requiresConfirmation()
             ->modalHeading(fn (Booking $record): string => "Batalkan booking {$record->code}?")
             ->modalDescription(fn (Booking $record): string => "{$record->seatCount()} seat akan dikembalikan ke stok.")
-            ->action(fn (Booking $record, CancelBooking $cancel) => $cancel->handle($record))
+            ->action(function (Booking $record, CancelBooking $cancel, BookingCustomerNotifier $customerNotifier): void {
+                $cancelledBooking = $cancel->handle($record);
+
+                if ($cancelledBooking->status === BookingStatus::Cancelled) {
+                    $customerNotifier->notify(
+                        $cancelledBooking,
+                        'Pesanan dibatalkan',
+                        "Pesanan {$cancelledBooking->code} telah dibatalkan oleh admin. Hubungi kami jika Anda memerlukan bantuan.",
+                        "Pesanan {$cancelledBooking->code} dibatalkan",
+                    );
+                }
+            })
             ->successNotificationTitle('Booking dibatalkan');
+    }
+
+    public static function editInvoiceNumber(): Action
+    {
+        return Action::make('editInvoiceNumber')
+            ->label('Edit no. invoice')
+            ->icon(Heroicon::OutlinedDocumentText)
+            ->color('gray')
+            ->visible(fn (Booking $record): bool => $record->status === BookingStatus::Paid)
+            ->modalHeading(fn (Booking $record): string => "Edit nomor invoice {$record->code}")
+            ->fillForm(fn (Booking $record): array => ['invoice_number' => $record->invoice_number])
+            ->schema([
+                TextInput::make('invoice_number')
+                    ->label('Nomor invoice')
+                    ->required()
+                    ->maxLength(50)
+                    ->unique(Booking::class, 'invoice_number', ignoreRecord: true),
+            ])
+            ->action(function (Booking $record, array $data, BookingCustomerNotifier $customerNotifier): void {
+                $invoiceNumber = trim((string) $data['invoice_number']);
+
+                if ($invoiceNumber === $record->invoice_number) {
+                    return;
+                }
+
+                $record->update(['invoice_number' => $invoiceNumber]);
+                $customerNotifier->notify(
+                    $record,
+                    'Nomor invoice diperbarui',
+                    "Nomor invoice untuk pesanan {$record->code} telah diperbarui menjadi {$invoiceNumber}.",
+                    "Nomor invoice pesanan {$record->code} diperbarui",
+                );
+            })
+            ->successNotificationTitle('Nomor invoice diperbarui');
+    }
+
+    public static function viewInvoice(): Action
+    {
+        return Action::make('viewInvoice')
+            ->label('Lihat invoice')
+            ->icon(Heroicon::OutlinedDocumentText)
+            ->visible(fn (Booking $record): bool => $record->status === BookingStatus::Paid)
+            ->url(fn (Booking $record): string => route('admin.invoices.show', $record));
     }
 }

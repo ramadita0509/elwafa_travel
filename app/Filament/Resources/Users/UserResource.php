@@ -16,11 +16,13 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use UnitEnum;
 
 /**
- * Staff and customer accounts. Only a super admin may manage them.
+ * Admin accounts. Only a super admin may manage them.
  */
 class UserResource extends Resource
 {
@@ -32,15 +34,21 @@ class UserResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $modelLabel = 'pengguna';
+    protected static ?string $modelLabel = 'admin';
 
-    protected static ?string $pluralModelLabel = 'Pengguna';
+    protected static ?string $pluralModelLabel = 'Admin';
 
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function canViewAny(): bool
     {
         return Auth::user()?->isSuperAdmin() ?? false;
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->whereIn('role', [UserRole::Admin, UserRole::SuperAdmin]);
     }
 
     public static function form(Schema $schema): Schema
@@ -56,7 +64,8 @@ class UserResource extends Resource
                     ->email()
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->rules([Rule::unique('customers', 'email')]),
                 TextInput::make('phone')
                     ->label('No. WhatsApp')
                     ->tel()

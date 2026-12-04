@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -61,20 +62,22 @@ class FortifyServiceProvider extends ServiceProvider
     /**
      * Login website publik hanya untuk pelanggan; admin masuk lewat panel /admin.
      */
-    private function authenticateCustomer(Request $request): ?User
+    private function authenticateCustomer(Request $request): ?Customer
     {
-        $user = User::where(Fortify::username(), $request->input(Fortify::username()))->first();
+        $customer = Customer::where(Fortify::username(), $request->input(Fortify::username()))->first();
 
-        if ($user === null || ! Hash::check((string) $request->input('password'), $user->password)) {
-            return null;
+        if ($customer !== null && Hash::check((string) $request->input('password'), $customer->password)) {
+            return $customer;
         }
 
-        if ($user->isAdmin()) {
+        $admin = User::where(Fortify::username(), $request->input(Fortify::username()))->first();
+
+        if ($admin !== null && Hash::check((string) $request->input('password'), $admin->password)) {
             throw ValidationException::withMessages([
                 Fortify::username() => 'Akun admin hanya bisa masuk melalui panel admin.',
             ]);
         }
 
-        return $user;
+        return null;
     }
 }

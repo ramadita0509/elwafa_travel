@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,9 +25,23 @@ class ApiBookingTest extends TestCase
         $this->getJson('/api/v1/bookings')->assertUnauthorized();
     }
 
+    public function test_an_unverified_customer_cannot_book_through_the_api(): void
+    {
+        Sanctum::actingAs(Customer::factory()->unverified()->create());
+        $ticket = FlightTicket::factory()->create();
+
+        $this->postJson("/api/v1/flight-tickets/{$ticket->id}/bookings", [
+            'contact_name' => 'Ahmad Fauzi',
+            'contact_phone' => '081234567890',
+            'passengers' => [['type' => 'adult', 'title' => 'Tuan', 'first_name' => 'Ahmad']],
+        ])->assertForbidden();
+
+        $this->assertDatabaseEmpty('bookings');
+    }
+
     public function test_a_customer_books_a_flight_through_the_api(): void
     {
-        Sanctum::actingAs($customer = User::factory()->create());
+        Sanctum::actingAs($customer = Customer::factory()->create());
         $ticket = FlightTicket::factory()->create(['price_adult' => 14_500_000]);
 
         $response = $this->postJson("/api/v1/flight-tickets/{$ticket->id}/bookings", [
@@ -43,13 +57,13 @@ class ApiBookingTest extends TestCase
             ->assertJsonPath('data.amount_due', 14_500_000 + $booking->unique_code)
             ->assertJsonPath('data.product.id', $ticket->id)
             ->assertJsonPath('data.passengers.0.full_name', 'Tuan Ahmad Fauzi');
-        $this->assertTrue($booking->user->is($customer));
+        $this->assertTrue($booking->customer->is($customer));
         $this->assertSame(1, $ticket->fresh()->booked_seats);
     }
 
     public function test_umroh_booking_validation_errors_are_returned_as_json(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(Customer::factory()->create());
         $package = UmrohPackage::factory()->create();
 
         $response = $this->postJson("/api/v1/umroh-packages/{$package->id}/bookings", ['contact_name' => 'Siti']);
@@ -62,9 +76,9 @@ class ApiBookingTest extends TestCase
 
     public function test_a_customer_lists_only_their_own_bookings(): void
     {
-        Sanctum::actingAs($customer = User::factory()->create());
+        Sanctum::actingAs($customer = Customer::factory()->create());
         $own = Booking::factory()->for($customer)->create();
-        Booking::factory()->for(User::factory())->create();
+        Booking::factory()->for(Customer::factory())->create();
 
         $this->getJson('/api/v1/bookings')
             ->assertOk()
@@ -74,8 +88,8 @@ class ApiBookingTest extends TestCase
 
     public function test_another_customers_booking_is_not_found(): void
     {
-        $booking = Booking::factory()->for(User::factory())->create();
-        Sanctum::actingAs(User::factory()->create());
+        $booking = Booking::factory()->for(Customer::factory())->create();
+        Sanctum::actingAs(Customer::factory()->create());
 
         $this->getJson("/api/v1/bookings/{$booking->code}")->assertNotFound();
         $this->postJson("/api/v1/bookings/{$booking->code}/cancel")->assertNotFound();
@@ -86,7 +100,7 @@ class ApiBookingTest extends TestCase
     public function test_a_customer_uploads_a_receipt_through_the_api(): void
     {
         Storage::fake('local');
-        Sanctum::actingAs($customer = User::factory()->create());
+        Sanctum::actingAs($customer = Customer::factory()->create());
         $booking = Booking::factory()->for($customer)->create();
 
         $response = $this->postJson("/api/v1/bookings/{$booking->code}/payment-proofs", $this->receiptPayload());
@@ -100,7 +114,7 @@ class ApiBookingTest extends TestCase
 
     public function test_a_customer_cancels_an_unpaid_booking_through_the_api(): void
     {
-        Sanctum::actingAs($customer = User::factory()->create());
+        Sanctum::actingAs($customer = Customer::factory()->create());
         $booking = Booking::factory()->for($customer)->create();
 
         $this->postJson("/api/v1/bookings/{$booking->code}/cancel")

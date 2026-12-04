@@ -2,8 +2,7 @@
 
 namespace App\Actions\Fortify;
 
-use App\Enums\UserRole;
-use App\Models\User;
+use App\Models\Customer;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -21,22 +20,21 @@ class CreateNewUser implements CreatesNewUsers
      *
      * @param  array<string, string>  $input
      */
-    public function create(array $input): User
+    public function create(array $input): Customer
     {
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:customers', 'unique:users'],
             'phone' => ['nullable', 'string', 'regex:/^\+?[0-9\s\-]{8,20}$/'],
             'password' => $this->passwordRules(),
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
 
-        return User::forceCreate([
+        return Customer::forceCreate([
             'name' => $input['name'],
             'email' => $input['email'],
             'phone' => $input['phone'] ?? null,
             'password' => Hash::make($input['password']),
-            'role' => UserRole::Customer,
         ]);
     }
 }

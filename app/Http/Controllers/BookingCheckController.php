@@ -19,9 +19,9 @@ class BookingCheckController extends Controller
 
     public function store(CheckBookingRequest $request): RedirectResponse
     {
-        $booking = Booking::where('code', strtoupper(trim($request->validated('code'))))->first();
+        $booking = Booking::where('code', $request->normalizedCode())->first();
 
-        if ($booking === null || self::normalizePhone($booking->contact_phone) !== self::normalizePhone($request->validated('phone'))) {
+        if ($booking === null || CheckBookingRequest::normalizePhone($booking->contact_phone) !== $request->normalizedPhone()) {
             return back()->withErrors(['code' => 'Booking tidak ditemukan. Periksa lagi kode booking dan nomor WhatsApp.']);
         }
 
@@ -61,8 +61,6 @@ class BookingCheckController extends Controller
      */
     public static function normalizePhone(string $phone): string
     {
-        $digits = preg_replace('/\D+/', '', $phone);
-
-        return str_starts_with($digits, '62') ? '0'.substr($digits, 2) : $digits;
+        return CheckBookingRequest::normalizePhone($phone);
     }
 }

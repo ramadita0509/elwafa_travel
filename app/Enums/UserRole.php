@@ -12,14 +12,12 @@ enum UserRole: string implements HasColor, HasLabel
 {
     case SuperAdmin = 'super_admin';
     case Admin = 'admin';
-    case Customer = 'customer';
 
     public function getLabel(): string
     {
         return match ($this) {
             self::SuperAdmin => 'Super Admin',
             self::Admin => 'Admin',
-            self::Customer => 'Pelanggan',
         };
     }
 
@@ -28,7 +26,6 @@ enum UserRole: string implements HasColor, HasLabel
         return match ($this) {
             self::SuperAdmin => 'danger',
             self::Admin => 'warning',
-            self::Customer => 'gray',
         };
     }
 }

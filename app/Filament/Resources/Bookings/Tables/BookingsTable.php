@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Filament\Resources\Bookings\Actions\BookingActions;
 use App\Models\Booking;
 use App\Models\FlightTicket;
+use App\Models\UmrohPackage;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -26,9 +27,18 @@ class BookingsTable
             ->columns([
                 TextColumn::make('code')
                     ->label('Kode booking')
+                    ->width('10rem')
                     ->weight('bold')
                     ->copyable()
-                    ->searchable(),
+                    ->searchable()
+                    ->extraCellAttributes(['class' => 'booking-table-pinned-cell booking-table-pinned-code'])
+                    ->extraHeaderAttributes(['class' => 'booking-table-pinned-cell booking-table-pinned-code']),
+                TextColumn::make('invoice_number')
+                    ->label('No. invoice')
+                    ->copyable()
+                    ->searchable()
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('contact_name')
                     ->label('Pemesan')
                     ->description(fn (Booking $record): string => $record->contact_phone)
@@ -47,6 +57,18 @@ class BookingsTable
                 TextColumn::make('status')
                     ->label('Status')
                     ->badge(),
+                TextColumn::make('bookable.pnr')
+                    ->label('Kode PNR')
+                    ->width('8rem')
+                    ->placeholder('-')
+                    ->copyable()
+                    ->searchable(
+                        query: fn (Builder $query, string $search): Builder => $query->whereHasMorph(
+                            'bookable',
+                            [FlightTicket::class, UmrohPackage::class],
+                            fn (Builder $query): Builder => $query->where('pnr', 'like', "%{$search}%"),
+                        ),
+                    ),
                 TextColumn::make('expires_at')
                     ->label('Batas bayar')
                     ->dateTime('d M, H:i')
@@ -70,10 +92,12 @@ class BookingsTable
                     ]),
             ])
             ->recordActions([
+                BookingActions::viewInvoice(),
                 ViewAction::make(),
                 ActionGroup::make([
                     BookingActions::approve(),
                     BookingActions::reject(),
+                    BookingActions::editInvoiceNumber(),
                     BookingActions::cancel(),
                 ]),
             ]);

@@ -15,6 +15,7 @@ class ViewBooking extends ViewRecord
         return [
             BookingActions::approve(),
             BookingActions::reject(),
+            BookingActions::editInvoiceNumber(),
             BookingActions::cancel(),
         ];
     }

@@ -26,20 +26,24 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Secure Area" />
+    <Head title="Konfirmasi Kata Sandi" />
 
     <AuthenticationCard>
         <template #logo>
             <AuthenticationCardLogo />
         </template>
 
+        <div class="mb-6 text-center">
+            <h1 class="text-2xl font-extrabold text-brand-900">Konfirmasi kata sandi</h1>
+        </div>
+
         <div class="mb-4 text-sm text-gray-600">
-            This is a secure area of the application. Please confirm your password before continuing.
+            Ini area yang dilindungi. Masukkan kata sandi Anda untuk melanjutkan.
         </div>
 
         <form @submit.prevent="submit">
             <div>
-                <InputLabel for="password" value="Password" />
+                <InputLabel for="password" value="Kata sandi" />
                 <TextInput
                     id="password"
                     ref="passwordInput"
@@ -55,7 +59,7 @@ const submit = () => {
 
             <div class="flex justify-end mt-4">
                 <PrimaryButton class="ms-4" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Confirm
+                    Konfirmasi
                 </PrimaryButton>
             </div>
         </form>

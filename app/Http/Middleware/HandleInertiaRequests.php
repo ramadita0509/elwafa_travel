@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -48,6 +49,30 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn (): ?string => $request->session()->get('success'),
                 'error' => fn (): ?string => $request->session()->get('error'),
             ],
+            'notificationFeed' => function () use ($request): array {
+                $user = $request->user();
+
+                if ($user === null) {
+                    return ['unreadCount' => 0, 'items' => []];
+                }
+
+                return [
+                    'unreadCount' => $user->unreadNotifications()->count(),
+                    'items' => $user->notifications()
+                        ->latest()
+                        ->limit(5)
+                        ->get()
+                        ->map(fn (DatabaseNotification $notification): array => [
+                            'id' => $notification->id,
+                            'title' => $notification->data['title'] ?? 'Notifikasi',
+                            'message' => $notification->data['message'] ?? '',
+                            'url' => $notification->data['url'] ?? route('notifications.index'),
+                            'readAt' => $notification->read_at?->toIso8601String(),
+                            'createdAt' => $notification->created_at->toIso8601String(),
+                        ])
+                        ->all(),
+                ];
+            },
         ];
     }
 }

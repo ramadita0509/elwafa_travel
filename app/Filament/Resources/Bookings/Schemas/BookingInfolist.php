@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Bookings\Schemas;
 
 use App\Filament\Resources\Bookings\Tables\BookingsTable;
 use App\Models\Booking;
+use App\Models\FlightTicket;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -15,7 +16,10 @@ class BookingInfolist
 {
     public static function configure(Schema $schema): Schema
     {
-        $rupiah = fn (?int $amount): string => $amount === null ? '-' : 'Rp'.Number::format($amount, locale: 'id');
+        $rupiah = fn (?int $state): string => $state === null ? '-' : 'Rp'.Number::format($state, locale: 'id');
+        $isFlightTicket = fn (Booking $record): bool => $record->bookable instanceof FlightTicket;
+        $hasReturnFlight = fn (Booking $record): bool => $record->bookable instanceof FlightTicket
+            && $record->bookable->return_date !== null;
 
         return $schema
             ->columns(3)
@@ -25,11 +29,50 @@ class BookingInfolist
                     ->columnSpan(2)
                     ->components([
                         TextEntry::make('code')->label('Kode booking')->weight('bold')->copyable(),
+                        TextEntry::make('invoice_number')->label('No. invoice')->weight('bold')->copyable()->placeholder('-'),
                         TextEntry::make('status')->label('Status')->badge(),
+                        TextEntry::make('bookable.pnr')
+                            ->label('PNR')
+                            ->weight('bold')
+                            ->copyable()
+                            ->placeholder('Belum diisi')
+                            ->helperText(fn (Booking $record): string => $record->pnrForCustomer() !== null
+                                ? 'Sudah tampil di halaman booking pelanggan.'
+                                : 'Tampil ke pelanggan setelah booking lunas.'),
                         TextEntry::make('bookable_type')
                             ->label('Produk')
                             ->formatStateUsing(fn (Booking $record): string => BookingsTable::productLabel($record)),
                         TextEntry::make('bookable.departure_date')->label('Berangkat')->date('l, d M Y'),
+                        TextEntry::make('bookable.departure_flight_number')
+                            ->label('Penerbangan pergi')
+                            ->visible($isFlightTicket),
+                        TextEntry::make('bookable.departure_time')
+                            ->label('Jam berangkat')
+                            ->formatStateUsing(fn (?string $state): string => $state === null ? '-' : substr($state, 0, 5))
+                            ->visible($isFlightTicket),
+                        TextEntry::make('bookable.arrival_time')
+                            ->label('Perkiraan tiba')
+                            ->formatStateUsing(fn (?string $state): string => $state === null ? '-' : substr($state, 0, 5))
+                            ->visible($isFlightTicket),
+                        TextEntry::make('bookable.transit')
+                            ->label('Transit')
+                            ->formatStateUsing(fn (?string $state): string => filled($state) ? $state : 'Langsung')
+                            ->visible($isFlightTicket),
+                        TextEntry::make('bookable.return_date')
+                            ->label('Tanggal pulang')
+                            ->date('l, d M Y')
+                            ->visible($hasReturnFlight),
+                        TextEntry::make('bookable.return_flight_number')
+                            ->label('Penerbangan pulang')
+                            ->visible($hasReturnFlight),
+                        TextEntry::make('bookable.return_departure_time')
+                            ->label('Jam berangkat pulang')
+                            ->formatStateUsing(fn (?string $state): string => $state === null ? '-' : substr($state, 0, 5))
+                            ->visible($hasReturnFlight),
+                        TextEntry::make('bookable.return_arrival_time')
+                            ->label('Perkiraan tiba pulang')
+                            ->formatStateUsing(fn (?string $state): string => $state === null ? '-' : substr($state, 0, 5))
+                            ->visible($hasReturnFlight),
                         TextEntry::make('room_type')->label('Tipe kamar')->placeholder('-'),
                         TextEntry::make('adult_count')
                             ->label('Penumpang')

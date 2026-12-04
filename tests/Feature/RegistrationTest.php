@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\UserRole;
+use App\Models\Customer;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
 use Laravel\Jetstream\Jetstream;
 use Tests\TestCase;
@@ -61,15 +63,46 @@ class RegistrationTest extends TestCase
             'phone' => '081234567890',
             'password' => 'password',
             'password_confirmation' => 'password',
-            'role' => UserRole::SuperAdmin->value,
+            'role' => 'super_admin',
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
         ]);
 
-        $user = User::where('email', 'jamaah@example.com')->firstOrFail();
+        $user = Customer::where('email', 'jamaah@example.com')->firstOrFail();
 
-        $this->assertSame(UserRole::Customer, $user->role);
         $this->assertSame('081234567890', $user->phone);
+        $this->assertDatabaseHas('customers', ['email' => 'jamaah@example.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'jamaah@example.com']);
         $this->get('/admin')->assertRedirect('/admin/login');
-        $this->get('/dashboard')->assertRedirect(route('bookings.index'));
+        $this->get('/dashboard')->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_registration_cannot_reuse_an_admin_email(): void
+    {
+        User::factory()->admin()->create(['email' => 'same@example.com']);
+
+        $this->post('/register', [
+            'name' => 'Calon Jamaah',
+            'email' => 'same@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors(['email']);
+
+        $this->assertDatabaseMissing('customers', ['email' => 'same@example.com']);
+    }
+
+    public function test_new_users_are_emailed_a_verification_link(): void
+    {
+        Notification::fake();
+
+        $this->post('/register', [
+            'name' => 'Calon Jamaah',
+            'email' => 'jamaah@example.com',
+            'phone' => '081234567890',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature(),
+        ]);
+
+        Notification::assertSentTo(Customer::where('email', 'jamaah@example.com')->sole(), VerifyEmail::class);
     }
 }

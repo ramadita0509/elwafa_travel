@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\BookingCheckController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BookingInvoiceDownloadController;
 use App\Http\Controllers\FlightBookingController;
 use App\Http\Controllers\FlightTicketController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\UmrohBookingController;
 use App\Http\Controllers\UmrohPackageController;
@@ -20,6 +22,12 @@ Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umro
 Route::get('/paket-umroh/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
 Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
 Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
+Route::get('/admin/invoices/{booking}', [BookingController::class, 'adminInvoice'])
+    ->middleware('auth:admin')
+    ->name('admin.invoices.show');
+Route::get('/admin/invoices/{booking}/download', [BookingInvoiceDownloadController::class, 'admin'])
+    ->middleware('auth:admin')
+    ->name('admin.invoices.download');
 
 Route::middleware([
     'auth:sanctum',
@@ -34,7 +42,13 @@ Route::middleware([
     Route::post('/paket-umroh/{umrohPackage}/pesan', [UmrohBookingController::class, 'store'])->name('umroh-bookings.store');
 
     Route::get('/booking-saya', [BookingController::class, 'index'])->name('bookings.index');
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/{notification}/dibaca', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifikasi/dibaca-semua', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/booking-saya/{booking:code}', [BookingController::class, 'show'])->name('bookings.show');
+    Route::get('/booking-saya/{booking:code}/invoice', [BookingController::class, 'invoice'])->name('bookings.invoice');
+    Route::get('/booking-saya/{booking:code}/invoice/download', [BookingInvoiceDownloadController::class, 'customer'])
+        ->name('bookings.invoice.download');
     Route::post('/booking-saya/{booking:code}/batal', [BookingController::class, 'cancel'])->name('bookings.cancel');
     Route::post('/booking-saya/{booking:code}/bukti-transfer', [PaymentProofController::class, 'store'])
         ->middleware('throttle:payment-proofs')

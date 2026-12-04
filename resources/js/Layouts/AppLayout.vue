@@ -6,6 +6,7 @@ import BrandLogo from '@/Components/BrandLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import FlashMessage from '@/Components/FlashMessage.vue';
+import NotificationBell from '@/Components/NotificationBell.vue';
 
 defineProps({
     title: String,
@@ -70,6 +71,8 @@ const logout = () => {
                         Hubungi Kami
                     </a>
 
+                    <NotificationBell v-if="user" />
+
                     <Dropdown v-if="user" align="right" width="48">
                         <template #trigger>
                             <button type="button" class="flex items-center gap-2 rounded-[10px] border border-ink-300 py-1.5 pe-3 ps-1.5 text-sm font-semibold text-ink-900 hover:border-brand-700">
@@ -90,12 +93,15 @@ const logout = () => {
                     <Link v-else :href="route('login')" class="rounded-[10px] bg-brand-700 px-[18px] py-2.5 text-sm font-bold text-white hover:bg-brand-900">Masuk</Link>
                 </div>
 
-                <button type="button" class="rounded-lg p-2 text-ink-500 hover:bg-ink-100 lg:hidden" :aria-expanded="showingMobileMenu" aria-label="Menu" @click="showingMobileMenu = !showingMobileMenu">
-                    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path v-if="!showingMobileMenu" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                        <path v-else stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
+                <div class="flex items-center gap-2 lg:hidden">
+                    <NotificationBell v-if="user" />
+                    <button type="button" class="rounded-lg p-2 text-ink-500 hover:bg-ink-100" :aria-expanded="showingMobileMenu" aria-label="Menu" @click="showingMobileMenu = !showingMobileMenu">
+                        <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path v-if="!showingMobileMenu" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                            <path v-else stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <div v-if="showingMobileMenu" class="space-y-1 border-t border-ink-200 px-6 py-3 lg:hidden">

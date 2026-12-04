@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\User;
+use App\Notifications\BookingReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class FlightBookingTest extends TestCase
@@ -22,10 +25,40 @@ class FlightBookingTest extends TestCase
         $this->assertDatabaseEmpty('bookings');
     }
 
+    public function test_customers_must_verify_their_email_before_booking(): void
+    {
+        $customer = Customer::factory()->unverified()->create();
+        $ticket = FlightTicket::factory()->create();
+
+        $this->actingAs($customer)->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect(route('verification.notice'));
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect(route('verification.notice'));
+        $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_admins_are_emailed_when_a_booking_comes_in(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $customer = Customer::factory()->create();
+        $ticket = FlightTicket::factory()->create();
+
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+
+        $booking = Booking::sole();
+        Notification::assertSentTo($admin, BookingReceived::class, function (BookingReceived $notification) use ($admin, $booking): bool {
+            $mail = $notification->toMail($admin);
+
+            return $notification->booking->is($booking)
+                && str_contains($mail->subject, $booking->code)
+                && str_contains((string) $mail->render(), number_format($booking->amountDue(), 0, ',', '.'));
+        });
+        Notification::assertNotSentTo($customer, BookingReceived::class);
+    }
+
     public function test_a_customer_books_seats_and_they_are_held(): void
     {
         $this->freezeSecond();
-        $customer = User::factory()->create();
+        $customer = Customer::factory()->create();
         $ticket = FlightTicket::factory()->create([
             'departure_date' => now()->addMonths(2),
             'total_seats' => 10,
@@ -44,7 +77,7 @@ class FlightBookingTest extends TestCase
         $booking = Booking::sole();
         $response->assertRedirect("/booking-saya/{$booking->code}");
 
-        $this->assertTrue($booking->user->is($customer));
+        $this->assertTrue($booking->customer->is($customer));
         $this->assertSame(BookingStatus::PendingPayment, $booking->status);
         $this->assertSame(2 * 14_500_000 + 12_000_000 + 2_000_000, $booking->total_price);
         $this->assertSame([2, 1, 1], [$booking->adult_count, $booking->child_count, $booking->infant_count]);
@@ -58,7 +91,7 @@ class FlightBookingTest extends TestCase
         $this->freezeSecond();
         $ticket = FlightTicket::factory()->create(['payment_deadline' => today()]);
 
-        $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
 
         $this->assertSame(today()->endOfDay()->toDateTimeString(), Booking::sole()->expires_at->toDateTimeString());
     }
@@ -67,7 +100,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['total_seats' => 1]);
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('adult'),
         ]));
@@ -81,7 +114,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->departed()->create();
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
 
         $response->assertSessionHasErrors(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
         $this->assertDatabaseEmpty('bookings');
@@ -91,7 +124,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['price_infant' => null]);
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
         ]));
@@ -104,7 +137,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['price_infant' => 2_000_000]);
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
             $this->passenger('infant', now()->subMonths(6)->toDateString()),
@@ -117,7 +150,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create(['departure_date' => now()->addMonths(2)]);
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
             $this->passenger('adult'),
             $this->passenger('child', now()->subYears(13)->toDateString()),
         ]));
@@ -129,7 +162,7 @@ class FlightBookingTest extends TestCase
     {
         $ticket = FlightTicket::factory()->create();
 
-        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", []);
+        $response = $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", []);
 
         $response->assertSessionHasErrors([
             'contact_name' => 'Nama pemesan wajib diisi.',
