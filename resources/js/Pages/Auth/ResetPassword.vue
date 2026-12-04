@@ -27,12 +27,16 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Reset Password" />
+    <Head title="Atur Ulang Kata Sandi" />
 
     <AuthenticationCard>
         <template #logo>
             <AuthenticationCardLogo />
         </template>
+
+        <div class="mb-6 text-center">
+            <h1 class="text-2xl font-extrabold text-brand-900">Atur ulang kata sandi</h1>
+        </div>
 
         <form @submit.prevent="submit">
             <div>
@@ -50,7 +54,7 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+                <InputLabel for="password" value="Kata sandi baru" />
                 <TextInput
                     id="password"
                     v-model="form.password"
@@ -63,7 +67,7 @@ const submit = () => {
             </div>
 
             <div class="mt-4">
-                <InputLabel for="password_confirmation" value="Confirm Password" />
+                <InputLabel for="password_confirmation" value="Ulangi kata sandi baru" />
                 <TextInput
                     id="password_confirmation"
                     v-model="form.password_confirmation"
@@ -77,7 +81,7 @@ const submit = () => {
 
             <div class="flex items-center justify-end mt-4">
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Reset Password
+                    Simpan Kata Sandi
                 </PrimaryButton>
             </div>
         </form>

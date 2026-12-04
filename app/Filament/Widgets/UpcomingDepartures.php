@@ -8,6 +8,7 @@ use App\Filament\Resources\UmrohPackages\UmrohPackageResource;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -30,36 +31,40 @@ class UpcomingDepartures extends Widget
      */
     public function departures(): Collection
     {
-        $flights = FlightTicket::query()
+        /** @var EloquentCollection<int, FlightTicket> $upcomingFlights */
+        $upcomingFlights = FlightTicket::query()
             ->with('airline')
             ->where('status', TicketStatus::Active)
             ->whereDate('departure_date', '>=', today())
             ->orderBy('departure_date')
             ->limit(self::LIMIT)
-            ->get()
-            ->map(fn (FlightTicket $ticket): array => [
-                'date' => $ticket->departure_date,
-                'name' => "{$ticket->airline->name} · {$ticket->routeLabel()}",
-                'detail' => $ticket->departure_date->translatedFormat('j M Y')." · PNR {$ticket->pnr}",
-                'sold' => $ticket->booked_seats,
-                'total' => $ticket->total_seats,
-                'url' => FlightTicketResource::getUrl('edit', ['record' => $ticket]),
-            ]);
+            ->get();
 
-        $packages = UmrohPackage::query()
+        /** @var EloquentCollection<int, UmrohPackage> $upcomingPackages */
+        $upcomingPackages = UmrohPackage::query()
             ->where('status', TicketStatus::Active)
             ->whereDate('departure_date', '>=', today())
             ->orderBy('departure_date')
             ->limit(self::LIMIT)
-            ->get()
-            ->map(fn (UmrohPackage $package): array => [
-                'date' => $package->departure_date,
-                'name' => $package->name,
-                'detail' => $package->departure_date->translatedFormat('j M Y')." · Umroh {$package->duration_days} hari",
-                'sold' => $package->booked_seats,
-                'total' => $package->total_seats,
-                'url' => UmrohPackageResource::getUrl('edit', ['record' => $package]),
-            ]);
+            ->get();
+
+        $flights = $upcomingFlights->map(fn (FlightTicket $ticket): array => [
+            'date' => $ticket->departure_date,
+            'name' => "{$ticket->airline->name} · {$ticket->routeLabel()}",
+            'detail' => $ticket->departure_date->translatedFormat('j M Y')." · PNR {$ticket->pnr}",
+            'sold' => $ticket->booked_seats,
+            'total' => $ticket->total_seats,
+            'url' => FlightTicketResource::getUrl('edit', ['record' => $ticket]),
+        ]);
+
+        $packages = $upcomingPackages->map(fn (UmrohPackage $package): array => [
+            'date' => $package->departure_date,
+            'name' => $package->name,
+            'detail' => $package->departure_date->translatedFormat('j M Y')." · Umroh {$package->duration_days} hari",
+            'sold' => $package->booked_seats,
+            'total' => $package->total_seats,
+            'url' => UmrohPackageResource::getUrl('edit', ['record' => $package]),
+        ]);
 
         return $flights->concat($packages)
             ->sortBy('date')

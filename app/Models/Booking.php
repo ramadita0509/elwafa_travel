@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
 use App\Enums\RoomType;
+use Carbon\CarbonInterface;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,7 +25,8 @@ class Booking extends Model
      */
     protected $fillable = [
         'code',
-        'user_id',
+        'invoice_number',
+        'customer_id',
         'bookable_type',
         'bookable_id',
         'contact_name',
@@ -70,14 +72,35 @@ class Booking extends Model
         return $code;
     }
 
+    /**
+     * Generate a sequential monthly invoice number such as INV-202612-0001.
+     */
+    public static function generateInvoiceNumber(?CarbonInterface $date = null): string
+    {
+        $prefix = 'INV-'.($date ?? now())->format('Ym').'-';
+        $latest = static::where('invoice_number', 'like', "{$prefix}%")
+            ->lockForUpdate()
+            ->orderByDesc('invoice_number')
+            ->value('invoice_number');
+
+        $next = $latest !== null ? ((int) Str::afterLast($latest, '-')) + 1 : 1;
+
+        do {
+            $number = $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+            $next++;
+        } while (static::where('invoice_number', $number)->exists());
+
+        return $number;
+    }
+
     public function bookable(): MorphTo
     {
         return $this->morphTo();
     }
 
-    public function user(): BelongsTo
+    public function customer(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Customer::class);
     }
 
     public function verifier(): BelongsTo
@@ -115,6 +138,42 @@ class Booking extends Model
     }
 
     /**
+     * Summary of the booked product for API responses, or null if the product was removed.
+     *
+     * @return array{type: string, id: int, title: string, subtitle: string, departure_date: string, departure_flight_number?: string, departure_time?: string, arrival_time?: string, transit?: string|null, return_date?: string|null, return_flight_number?: string|null, return_departure_time?: string|null, return_arrival_time?: string|null}|null
+     */
+    public function productSummary(): ?array
+    {
+        $product = $this->bookable;
+
+        return match (true) {
+            $product instanceof FlightTicket => [
+                'type' => 'flight_ticket',
+                'id' => $product->id,
+                'title' => "{$product->airline->name} · {$product->routeLabel()}",
+                'subtitle' => "{$product->departure_flight_number} · {$product->trip_type->getLabel()}",
+                'departure_date' => $product->departure_date->toDateString(),
+                'departure_flight_number' => $product->departure_flight_number,
+                'departure_time' => substr($product->departure_time, 0, 5),
+                'arrival_time' => substr($product->arrival_time, 0, 5),
+                'transit' => $product->transit,
+                'return_date' => $product->return_date?->toDateString(),
+                'return_flight_number' => $product->return_flight_number,
+                'return_departure_time' => $product->return_departure_time === null ? null : substr($product->return_departure_time, 0, 5),
+                'return_arrival_time' => $product->return_arrival_time === null ? null : substr($product->return_arrival_time, 0, 5),
+            ],
+            $product instanceof UmrohPackage => [
+                'type' => 'umroh_package',
+                'id' => $product->id,
+                'title' => $product->name,
+                'subtitle' => "{$product->duration_days} hari · {$product->airline->name}",
+                'departure_date' => $product->departure_date->toDateString(),
+            ],
+            default => null,
+        };
+    }
+
+    /**
      * Whether the customer can still upload a transfer receipt for this booking.
      */
     public function acceptsPaymentProof(): bool
@@ -129,6 +188,19 @@ class Booking extends Model
     public function seatCount(): int
     {
         return $this->adult_count + $this->child_count;
+    }
+
+    /**
+     * The airline PNR the customer checks in with. It is handed over only once the booking
+     * is paid, and only when the admin has filled it in for the ticket or package.
+     */
+    public function pnrForCustomer(): ?string
+    {
+        if ($this->status !== BookingStatus::Paid) {
+            return null;
+        }
+
+        return filled($this->bookable?->pnr) ? $this->bookable->pnr : null;
     }
 
     /**

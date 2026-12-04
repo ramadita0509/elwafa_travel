@@ -6,7 +6,9 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Customer;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,26 +26,34 @@ class AuthController extends Controller
 
         $user = $createNewUser->create($request->only(['name', 'email', 'phone', 'password', 'password_confirmation']));
 
+        event(new Registered($user));
+
         return $this->tokenResponse($user, $request->string('device_name')->toString(), Response::HTTP_CREATED);
     }
 
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->validated('email'))->first();
+        $customer = Customer::where('email', $request->validated('email'))->first();
 
-        if ($user === null || ! Hash::check($request->validated('password'), $user->password)) {
+        if ($customer === null) {
+            $admin = User::where('email', $request->validated('email'))->first();
+
+            if ($admin !== null && Hash::check($request->validated('password'), $admin->password)) {
+                throw ValidationException::withMessages(['email' => 'Akun admin hanya bisa masuk melalui panel admin.']);
+            }
+
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
         }
 
-        if ($user->isAdmin()) {
-            throw ValidationException::withMessages(['email' => 'Akun admin hanya bisa masuk melalui panel admin.']);
+        if (! Hash::check($request->validated('password'), $customer->password)) {
+            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
         }
 
-        if ($user->two_factor_confirmed_at !== null) {
+        if ($customer->two_factor_confirmed_at !== null) {
             throw ValidationException::withMessages(['email' => 'Akun dengan verifikasi dua langkah belum bisa masuk lewat aplikasi. Silakan masuk lewat website.']);
         }
 
-        return $this->tokenResponse($user, $request->validated('device_name'));
+        return $this->tokenResponse($customer, $request->validated('device_name'));
     }
 
     public function logout(Request $request): Response
@@ -58,7 +68,23 @@ class AuthController extends Controller
         return UserResource::make($request->user());
     }
 
-    private function tokenResponse(User $user, string $deviceName, int $status = Response::HTTP_OK): JsonResponse
+    /**
+     * Send the verification link again. Booking stays locked until the customer opens it.
+     */
+    public function resendVerificationEmail(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'Email Anda sudah terverifikasi.']);
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return response()->json(['message' => 'Link verifikasi baru sudah dikirim ke email Anda.'], Response::HTTP_ACCEPTED);
+    }
+
+    private function tokenResponse(Customer $user, string $deviceName, int $status = Response::HTTP_OK): JsonResponse
     {
         return response()->json([
             'token' => $user->createToken($deviceName)->plainTextToken,

@@ -4,10 +4,14 @@ namespace App\Actions\Bookings;
 
 use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
+use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\PaymentProof;
+use App\Models\User;
+use App\Notifications\PaymentProofSubmitted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +27,7 @@ class SubmitPaymentProof
         $path = $receipt->store('payment-proofs', self::DISK);
 
         try {
-            return DB::transaction(function () use ($booking, $path, $senderBank, $senderName): PaymentProof {
+            $proof = DB::transaction(function () use ($booking, $path, $senderBank, $senderName): PaymentProof {
                 $booking = Booking::whereKey($booking->getKey())->lockForUpdate()->firstOrFail();
 
                 if (! $booking->acceptsPaymentProof()) {
@@ -46,5 +50,18 @@ class SubmitPaymentProof
 
             throw $exception;
         }
+
+        $this->notifyAdmins($proof);
+
+        return $proof;
+    }
+
+    private function notifyAdmins(PaymentProof $proof): void
+    {
+        $admins = User::query()
+            ->whereIn('role', [UserRole::Admin, UserRole::SuperAdmin])
+            ->get();
+
+        rescue(fn () => Notification::send($admins, new PaymentProofSubmitted($proof)));
     }
 }

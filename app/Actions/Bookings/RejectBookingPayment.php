@@ -17,9 +17,11 @@ class RejectBookingPayment
 {
     public const int REUPLOAD_WINDOW_HOURS = 3;
 
+    public function __construct(private BookingCustomerNotifier $customerNotifier) {}
+
     public function handle(Booking $booking, User $admin, string $reason): Booking
     {
-        return DB::transaction(function () use ($booking, $admin, $reason): Booking {
+        $rejectedBooking = DB::transaction(function () use ($booking, $admin, $reason): Booking {
             $booking = Booking::whereKey($booking->getKey())->lockForUpdate()->firstOrFail();
 
             if ($booking->status !== BookingStatus::WaitingVerification) {
@@ -42,5 +44,14 @@ class RejectBookingPayment
 
             return $booking;
         });
+
+        $this->customerNotifier->notify(
+            $rejectedBooking,
+            'Bukti transfer ditolak',
+            "Bukti transfer untuk pesanan {$rejectedBooking->code} ditolak. Alasan: {$reason}. Silakan unggah ulang bukti yang benar dalam ".self::REUPLOAD_WINDOW_HOURS.' jam.',
+            "Bukti transfer pesanan {$rejectedBooking->code} ditolak",
+        );
+
+        return $rejectedBooking;
     }
 }

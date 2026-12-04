@@ -6,7 +6,9 @@ use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
 use App\Models\Booking;
 use App\Models\User;
+use App\Notifications\BookingPaidInvoice;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 
 /**
@@ -14,9 +16,11 @@ use InvalidArgumentException;
  */
 class ApproveBookingPayment
 {
+    public function __construct(private BookingCustomerNotifier $customerNotifier) {}
+
     public function handle(Booking $booking, User $admin): Booking
     {
-        return DB::transaction(function () use ($booking, $admin): Booking {
+        $paidBooking = DB::transaction(function () use ($booking, $admin): Booking {
             $booking = Booking::whereKey($booking->getKey())->lockForUpdate()->firstOrFail();
 
             if (! in_array($booking->status, [BookingStatus::PendingPayment, BookingStatus::WaitingVerification], true)) {
@@ -31,13 +35,46 @@ class ApproveBookingPayment
                     'reviewed_at' => now(),
                 ]);
 
+            $paidAt = now();
+
             $booking->update([
                 'status' => BookingStatus::Paid,
-                'paid_at' => now(),
+                'paid_at' => $paidAt,
                 'verified_by' => $admin->id,
+                'invoice_number' => $booking->invoice_number ?? Booking::generateInvoiceNumber($paidAt),
             ]);
 
             return $booking;
+        });
+
+        $this->customerNotifier->notifyInApp(
+            $paidBooking,
+            'Pembayaran diverifikasi',
+            "Pembayaran pesanan {$paidBooking->code} telah diverifikasi lunas. Nomor invoice: {$paidBooking->invoice_number}.",
+            "Pembayaran lunas untuk pesanan {$paidBooking->code}",
+        );
+        $this->sendInvoiceNotification($paidBooking);
+
+        return $paidBooking;
+    }
+
+    private function sendInvoiceNotification(Booking $booking): void
+    {
+        $booking->loadMissing('customer');
+        $recipient = $booking->contact_email ?: $booking->customer?->email;
+
+        if ($recipient === null) {
+            return;
+        }
+
+        rescue(function () use ($booking, $recipient): void {
+            if ($booking->customer !== null && strcasecmp($recipient, $booking->customer->email) === 0) {
+                $booking->customer->notify(new BookingPaidInvoice($booking));
+
+                return;
+            }
+
+            Notification::route('mail', $recipient)->notify(new BookingPaidInvoice($booking));
         });
     }
 }
