@@ -6,7 +6,9 @@ use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\FlightTicket;
 use App\Models\User;
+use App\Notifications\BookingReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class FlightBookingTest extends TestCase
@@ -20,6 +22,36 @@ class FlightBookingTest extends TestCase
         $this->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect('/login');
         $this->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect('/login');
         $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_customers_must_verify_their_email_before_booking(): void
+    {
+        $customer = User::factory()->unverified()->create();
+        $ticket = FlightTicket::factory()->create();
+
+        $this->actingAs($customer)->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect(route('verification.notice'));
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect(route('verification.notice'));
+        $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_admins_are_emailed_when_a_booking_comes_in(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $customer = User::factory()->create();
+        $ticket = FlightTicket::factory()->create();
+
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+
+        $booking = Booking::sole();
+        Notification::assertSentTo($admin, BookingReceived::class, function (BookingReceived $notification) use ($admin, $booking): bool {
+            $mail = $notification->toMail($admin);
+
+            return $notification->booking->is($booking)
+                && str_contains($mail->subject, $booking->code)
+                && str_contains((string) $mail->render(), number_format($booking->amountDue(), 0, ',', '.'));
+        });
+        Notification::assertNotSentTo($customer, BookingReceived::class);
     }
 
     public function test_a_customer_books_seats_and_they_are_held(): void

@@ -25,6 +25,20 @@ class ApiBookingTest extends TestCase
         $this->getJson('/api/v1/bookings')->assertUnauthorized();
     }
 
+    public function test_an_unverified_customer_cannot_book_through_the_api(): void
+    {
+        Sanctum::actingAs(User::factory()->unverified()->create());
+        $ticket = FlightTicket::factory()->create();
+
+        $this->postJson("/api/v1/flight-tickets/{$ticket->id}/bookings", [
+            'contact_name' => 'Ahmad Fauzi',
+            'contact_phone' => '081234567890',
+            'passengers' => [['type' => 'adult', 'title' => 'Tuan', 'first_name' => 'Ahmad']],
+        ])->assertForbidden();
+
+        $this->assertDatabaseEmpty('bookings');
+    }
+
     public function test_a_customer_books_a_flight_through_the_api(): void
     {
         Sanctum::actingAs($customer = User::factory()->create());

@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -25,12 +27,49 @@ class ApiAuthTest extends TestCase
 
         $response->assertCreated()
             ->assertJsonPath('user.email', 'ahmad@example.com')
+            ->assertJsonPath('user.email_verified', false)
             ->assertJsonPath('user.phone', '081234567890');
         $this->assertNotEmpty($response->json('token'));
 
         $user = User::sole();
         $this->assertSame(UserRole::Customer, $user->fresh()->role);
         $this->assertSame('Pixel 8', $user->tokens()->sole()->name);
+    }
+
+    public function test_registering_through_the_api_emails_a_verification_link(): void
+    {
+        Notification::fake();
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Ahmad Fauzi',
+            'email' => 'ahmad@example.com',
+            'phone' => '081234567890',
+            'password' => 'rahasia-sekali-123',
+            'password_confirmation' => 'rahasia-sekali-123',
+            'device_name' => 'Pixel 8',
+        ])->assertCreated();
+
+        Notification::assertSentTo(User::sole(), VerifyEmail::class);
+    }
+
+    public function test_an_unverified_customer_can_ask_for_a_new_verification_link(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs($customer = User::factory()->unverified()->create());
+
+        $this->postJson('/api/v1/auth/email/verification-notification')->assertAccepted();
+
+        Notification::assertSentTo($customer, VerifyEmail::class);
+    }
+
+    public function test_a_verified_customer_is_not_sent_another_link(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/v1/auth/email/verification-notification')->assertOk();
+
+        Notification::assertNothingSent();
     }
 
     public function test_registering_cannot_set_the_role(): void

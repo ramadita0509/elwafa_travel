@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +24,8 @@ class AuthController extends Controller
         $request->validate(['device_name' => ['required', 'string', 'max:100']]);
 
         $user = $createNewUser->create($request->only(['name', 'email', 'phone', 'password', 'password_confirmation']));
+
+        event(new Registered($user));
 
         return $this->tokenResponse($user, $request->string('device_name')->toString(), Response::HTTP_CREATED);
     }
@@ -56,6 +59,22 @@ class AuthController extends Controller
     public function me(Request $request): UserResource
     {
         return UserResource::make($request->user());
+    }
+
+    /**
+     * Send the verification link again. Booking stays locked until the customer opens it.
+     */
+    public function resendVerificationEmail(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'Email Anda sudah terverifikasi.']);
+        }
+
+        $user->sendEmailVerificationNotification();
+
+        return response()->json(['message' => 'Link verifikasi baru sudah dikirim ke email Anda.'], Response::HTTP_ACCEPTED);
     }
 
     private function tokenResponse(User $user, string $deviceName, int $status = Response::HTTP_OK): JsonResponse

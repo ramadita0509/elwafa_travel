@@ -31,14 +31,20 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/me', [AuthController::class, 'me'])->name('me');
 
-        Route::post('/flight-tickets/{flightTicket}/bookings', [BookingController::class, 'storeFlight'])->name('flight-tickets.bookings.store');
-        Route::post('/umroh-packages/{umrohPackage}/bookings', [BookingController::class, 'storeUmroh'])->name('umroh-packages.bookings.store');
+        Route::post('/auth/email/verification-notification', [AuthController::class, 'resendVerificationEmail'])
+            ->middleware('throttle:verification-emails')
+            ->name('auth.verification.send');
 
         Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
         Route::get('/bookings/{booking:code}', [BookingController::class, 'show'])->name('bookings.show');
         Route::post('/bookings/{booking:code}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
-        Route::post('/bookings/{booking:code}/payment-proofs', [BookingController::class, 'storePaymentProof'])
-            ->middleware('throttle:payment-proofs')
-            ->name('bookings.payment-proofs.store');
+
+        Route::middleware('verified')->group(function () {
+            Route::post('/flight-tickets/{flightTicket}/bookings', [BookingController::class, 'storeFlight'])->name('flight-tickets.bookings.store');
+            Route::post('/umroh-packages/{umrohPackage}/bookings', [BookingController::class, 'storeUmroh'])->name('umroh-packages.bookings.store');
+            Route::post('/bookings/{booking:code}/payment-proofs', [BookingController::class, 'storePaymentProof'])
+                ->middleware('throttle:payment-proofs')
+                ->name('bookings.payment-proofs.store');
+        });
     });
 });

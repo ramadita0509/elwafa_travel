@@ -5,12 +5,15 @@ namespace App\Actions\Bookings;
 use App\Enums\BookingStatus;
 use App\Enums\PassengerType;
 use App\Enums\RoomType;
+use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use App\Models\User;
+use App\Notifications\BookingReceived;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,7 +30,7 @@ class CreateBooking
      */
     public function handle(User $user, FlightTicket|UmrohPackage $product, array $contact, array $passengers, ?RoomType $roomType = null): Booking
     {
-        return DB::transaction(function () use ($user, $product, $contact, $passengers, $roomType): Booking {
+        $booking = DB::transaction(function () use ($user, $product, $contact, $passengers, $roomType): Booking {
             $product = $product->newQuery()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
             $counts = collect(PassengerType::cases())
@@ -78,6 +81,21 @@ class CreateBooking
 
             return $booking;
         });
+
+        $this->notifyAdmins($booking);
+
+        return $booking;
+    }
+
+    /**
+     * Email every admin about the new booking. A mail outage must not undo a booking
+     * that is already saved, so a failure is only reported.
+     */
+    private function notifyAdmins(Booking $booking): void
+    {
+        $admins = User::query()->whereIn('role', [UserRole::Admin, UserRole::SuperAdmin])->get();
+
+        rescue(fn () => Notification::send($admins, new BookingReceived($booking)));
     }
 
     /**

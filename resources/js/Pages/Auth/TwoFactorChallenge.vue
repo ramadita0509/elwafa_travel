@@ -38,26 +38,30 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Two-factor Confirmation" />
+    <Head title="Verifikasi Dua Langkah" />
 
     <AuthenticationCard>
         <template #logo>
             <AuthenticationCardLogo />
         </template>
 
+        <div class="mb-6 text-center">
+            <h1 class="text-2xl font-extrabold text-brand-900">Verifikasi dua langkah</h1>
+        </div>
+
         <div class="mb-4 text-sm text-gray-600">
             <template v-if="! recovery">
-                Please confirm access to your account by entering the authentication code provided by your authenticator application.
+                Masukkan kode dari aplikasi autentikator Anda untuk melanjutkan.
             </template>
 
             <template v-else>
-                Please confirm access to your account by entering one of your emergency recovery codes.
+                Masukkan salah satu kode pemulihan darurat Anda untuk melanjutkan.
             </template>
         </div>
 
         <form @submit.prevent="submit">
             <div v-if="! recovery">
-                <InputLabel for="code" value="Code" />
+                <InputLabel for="code" value="Kode" />
                 <TextInput
                     id="code"
                     ref="codeInput"
@@ -72,7 +76,7 @@ const submit = () => {
             </div>
 
             <div v-else>
-                <InputLabel for="recovery_code" value="Recovery Code" />
+                <InputLabel for="recovery_code" value="Kode pemulihan" />
                 <TextInput
                     id="recovery_code"
                     ref="recoveryCodeInput"
@@ -87,16 +91,16 @@ const submit = () => {
             <div class="flex items-center justify-end mt-4">
                 <button type="button" class="text-sm text-gray-600 hover:text-gray-900 underline cursor-pointer" @click.prevent="toggleRecovery">
                     <template v-if="! recovery">
-                        Use a recovery code
+                        Pakai kode pemulihan
                     </template>
 
                     <template v-else>
-                        Use an authentication code
+                        Pakai kode autentikator
                     </template>
                 </button>
 
                 <PrimaryButton class="ms-4" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Log in
+                    Masuk
                 </PrimaryButton>
             </div>
         </form>
