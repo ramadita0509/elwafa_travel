@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CabinClass;
+use App\Enums\PassengerType;
 use App\Enums\TicketStatus;
 use App\Enums\TripType;
 use App\Models\Concerns\HasSeatInventory;
@@ -77,6 +78,16 @@ class FlightTicket extends Model
         return $this->belongsTo(Airline::class);
     }
 
+    public function originAirport(): BelongsTo
+    {
+        return $this->belongsTo(Airport::class, 'origin_code', 'code');
+    }
+
+    public function destinationAirport(): BelongsTo
+    {
+        return $this->belongsTo(Airport::class, 'destination_code', 'code');
+    }
+
     public function import(): BelongsTo
     {
         return $this->belongsTo(Import::class);
@@ -85,6 +96,20 @@ class FlightTicket extends Model
     public function bookings(): MorphMany
     {
         return $this->morphMany(Booking::class, 'bookable');
+    }
+
+    /**
+     * Price per passenger of the given type, or null when that type cannot be booked.
+     * A blank child price means children pay the adult price; a blank infant price means
+     * infants are not sold online.
+     */
+    public function priceFor(PassengerType $type): ?int
+    {
+        return match ($type) {
+            PassengerType::Adult => $this->price_adult,
+            PassengerType::Child => $this->price_child ?? $this->price_adult,
+            PassengerType::Infant => $this->price_infant,
+        };
     }
 
     public function routeLabel(): string

@@ -103,6 +103,15 @@ class Booking extends Model
     }
 
     /**
+     * Whether the customer can still upload a transfer receipt for this booking.
+     */
+    public function acceptsPaymentProof(): bool
+    {
+        return $this->status === BookingStatus::PendingPayment
+            && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    /**
      * Number of seats this booking occupies. Infants sit on a lap and take no seat.
      */
     public function seatCount(): int

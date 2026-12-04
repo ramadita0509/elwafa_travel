@@ -36,6 +36,14 @@ class BookingFactory extends Factory
         ];
     }
 
+    /**
+     * An unpaid booking whose payment window has already closed.
+     */
+    public function overdue(): static
+    {
+        return $this->state(['expires_at' => now()->subMinute()]);
+    }
+
     public function waitingVerification(): static
     {
         return $this->state(['status' => BookingStatus::WaitingVerification]);
