@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\BookingStatus;
+use App\Models\Booking;
+use App\Models\FlightTicket;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FlightBookingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_must_sign_in_before_booking(): void
+    {
+        $ticket = FlightTicket::factory()->create();
+
+        $this->get("/tiket-pesawat/{$ticket->id}/pesan")->assertRedirect('/login');
+        $this->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload())->assertRedirect('/login');
+        $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_a_customer_books_seats_and_they_are_held(): void
+    {
+        $this->freezeSecond();
+        $customer = User::factory()->create();
+        $ticket = FlightTicket::factory()->create([
+            'departure_date' => now()->addMonths(2),
+            'total_seats' => 10,
+            'price_adult' => 14_500_000,
+            'price_child' => 12_000_000,
+            'price_infant' => 2_000_000,
+        ]);
+
+        $response = $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('adult'),
+            $this->passenger('child', now()->subYears(5)->toDateString()),
+            $this->passenger('infant', now()->subMonths(8)->toDateString()),
+        ]));
+
+        $booking = Booking::sole();
+        $response->assertRedirect("/booking-saya/{$booking->code}");
+
+        $this->assertTrue($booking->user->is($customer));
+        $this->assertSame(BookingStatus::PendingPayment, $booking->status);
+        $this->assertSame(2 * 14_500_000 + 12_000_000 + 2_000_000, $booking->total_price);
+        $this->assertSame([2, 1, 1], [$booking->adult_count, $booking->child_count, $booking->infant_count]);
+        $this->assertTrue($booking->expires_at->equalTo(now()->addHours(24)));
+        $this->assertCount(4, $booking->passengers);
+        $this->assertSame(3, $ticket->fresh()->booked_seats);
+    }
+
+    public function test_the_payment_window_ends_at_the_ticket_payment_deadline(): void
+    {
+        $this->freezeSecond();
+        $ticket = FlightTicket::factory()->create(['payment_deadline' => today()]);
+
+        $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+
+        $this->assertSame(today()->endOfDay()->toDateTimeString(), Booking::sole()->expires_at->toDateTimeString());
+    }
+
+    public function test_a_booking_cannot_take_more_seats_than_are_left(): void
+    {
+        $ticket = FlightTicket::factory()->create(['total_seats' => 1]);
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('adult'),
+        ]));
+
+        $response->assertSessionHasErrors(['passengers' => 'Sisa seat tinggal 1. Kurangi jumlah penumpang.']);
+        $this->assertDatabaseEmpty('bookings');
+        $this->assertSame(0, $ticket->fresh()->booked_seats);
+    }
+
+    public function test_a_departed_ticket_cannot_be_booked(): void
+    {
+        $ticket = FlightTicket::factory()->departed()->create();
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload());
+
+        $response->assertSessionHasErrors(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
+        $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_infants_cannot_be_booked_when_the_ticket_has_no_infant_price(): void
+    {
+        $ticket = FlightTicket::factory()->create(['price_infant' => null]);
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('infant', now()->subMonths(6)->toDateString()),
+        ]));
+
+        $response->assertSessionHasErrors(['passengers' => 'Penumpang Bayi tidak bisa dipesan online untuk tiket ini.']);
+        $this->assertSame(0, $ticket->fresh()->booked_seats);
+    }
+
+    public function test_every_infant_needs_an_accompanying_adult(): void
+    {
+        $ticket = FlightTicket::factory()->create(['price_infant' => 2_000_000]);
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('infant', now()->subMonths(6)->toDateString()),
+            $this->passenger('infant', now()->subMonths(6)->toDateString()),
+        ]));
+
+        $response->assertSessionHasErrors(['passengers' => 'Setiap bayi harus didampingi 1 penumpang dewasa.']);
+    }
+
+    public function test_a_child_must_be_two_to_eleven_on_the_departure_date(): void
+    {
+        $ticket = FlightTicket::factory()->create(['departure_date' => now()->addMonths(2)]);
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('child', now()->subYears(13)->toDateString()),
+        ]));
+
+        $response->assertSessionHasErrors(['passengers.1.birth_date' => 'Anak harus berusia 2–11 tahun saat berangkat.']);
+    }
+
+    public function test_required_booking_fields_are_reported_in_indonesian(): void
+    {
+        $ticket = FlightTicket::factory()->create();
+
+        $response = $this->actingAs(User::factory()->create())->post("/tiket-pesawat/{$ticket->id}/pesan", []);
+
+        $response->assertSessionHasErrors([
+            'contact_name' => 'Nama pemesan wajib diisi.',
+            'contact_phone' => 'Nomor WhatsApp wajib diisi.',
+            'passengers' => 'Penumpang wajib diisi.',
+        ]);
+    }
+
+    /**
+     * @param  list<array<string, string|null>>|null  $passengers
+     * @return array<string, mixed>
+     */
+    private function payload(?array $passengers = null): array
+    {
+        return [
+            'contact_name' => 'Ahmad Fauzi',
+            'contact_phone' => '081234567890',
+            'contact_email' => 'ahmad@example.com',
+            'passengers' => $passengers ?? [$this->passenger('adult')],
+        ];
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function passenger(string $type, ?string $birthDate = null): array
+    {
+        return [
+            'type' => $type,
+            'title' => $type === 'adult' ? 'Tuan' : 'Master',
+            'first_name' => fake()->firstName(),
+            'last_name' => fake()->lastName(),
+            'birth_date' => $birthDate,
+        ];
+    }
+}

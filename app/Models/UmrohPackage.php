@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\RoomType;
 use App\Enums\TicketStatus;
 use App\Models\Concerns\HasSeatInventory;
 use Database\Factories\UmrohPackageFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,9 +70,66 @@ class UmrohPackage extends Model
         ];
     }
 
+    /**
+     * Apply the catalog search filters: departure airport, departure month and party size.
+     *
+     * @param  array{month?: string|null, origin?: string|null, pilgrims?: int|string|null}  $filters
+     */
+    #[Scope]
+    protected function matchingSearch(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when($filters['origin'] ?? null, fn (Builder $query, string $origin) => $query->where('departure_airport_code', strtoupper($origin)))
+            ->departingInMonth($filters['month'] ?? null)
+            ->withSeatsFor($filters['pilgrims'] ?? null);
+    }
+
+    /**
+     * Price per pilgrim for the given room type, or null when that room type is not offered.
+     */
+    public function priceFor(RoomType $roomType): ?int
+    {
+        return match ($roomType) {
+            RoomType::Quad => $this->price_quad,
+            RoomType::Triple => $this->price_triple,
+            RoomType::Double => $this->price_double,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function includesList(): array
+    {
+        return self::splitList($this->includes);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function excludesList(): array
+    {
+        return self::splitList($this->excludes);
+    }
+
+    /**
+     * Split a semicolon separated facilities cell into its items.
+     *
+     * @return list<string>
+     */
+    private static function splitList(?string $value): array
+    {
+        return array_values(array_filter(array_map('trim', explode(';', (string) $value))));
+    }
+
     public function airline(): BelongsTo
     {
         return $this->belongsTo(Airline::class);
+    }
+
+    public function departureAirport(): BelongsTo
+    {
+        return $this->belongsTo(Airport::class, 'departure_airport_code', 'code');
     }
 
     public function import(): BelongsTo

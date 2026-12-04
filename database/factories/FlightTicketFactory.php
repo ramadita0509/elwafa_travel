@@ -52,6 +52,16 @@ class FlightTicketFactory extends Factory
         ]);
     }
 
+    public function departed(): static
+    {
+        return $this->state(['departure_date' => now()->subDay()]);
+    }
+
+    public function soldOut(): static
+    {
+        return $this->state(fn (array $attributes): array => ['booked_seats' => $attributes['total_seats']]);
+    }
+
     public function inactive(): static
     {
         return $this->state(['status' => TicketStatus::Inactive]);

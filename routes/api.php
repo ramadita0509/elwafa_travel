@@ -1,8 +1,37 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BankAccountController;
+use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\FlightTicketController;
+use App\Http\Controllers\Api\V1\UmrohPackageController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function () {
+    Route::middleware('throttle:mobile-auth')->group(function () {
+        Route::post('/auth/register', [AuthController::class, 'register'])->name('auth.register');
+        Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login');
+    });
+
+    Route::get('/flight-tickets', [FlightTicketController::class, 'index'])->name('flight-tickets.index');
+    Route::get('/flight-tickets/search-options', [FlightTicketController::class, 'searchOptions'])->name('flight-tickets.search-options');
+    Route::get('/flight-tickets/{flightTicket}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
+    Route::get('/umroh-packages', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
+    Route::get('/umroh-packages/{umrohPackage}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
+    Route::get('/bank-accounts', BankAccountController::class)->name('bank-accounts.index');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::get('/me', [AuthController::class, 'me'])->name('me');
+
+        Route::post('/flight-tickets/{flightTicket}/bookings', [BookingController::class, 'storeFlight'])->name('flight-tickets.bookings.store');
+        Route::post('/umroh-packages/{umrohPackage}/bookings', [BookingController::class, 'storeUmroh'])->name('umroh-packages.bookings.store');
+
+        Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::get('/bookings/{booking:code}', [BookingController::class, 'show'])->name('bookings.show');
+        Route::post('/bookings/{booking:code}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+        Route::post('/bookings/{booking:code}/payment-proofs', [BookingController::class, 'storePaymentProof'])
+            ->middleware('throttle:payment-proofs')
+            ->name('bookings.payment-proofs.store');
+    });
+});
