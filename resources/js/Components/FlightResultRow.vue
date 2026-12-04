@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import AirlineLogo from '@/Components/AirlineLogo.vue';
 import { formatDate, formatRupiah } from '@/format';
 
 const props = defineProps({
@@ -13,9 +14,9 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
 </script>
 
 <template>
-    <article class="grid gap-4 rounded-2xl border border-ink-200 bg-white p-5 transition hover:shadow-[0_10px_30px_rgba(14,90,77,0.10)] md:grid-cols-[minmax(0,14.5rem)_minmax(0,1fr)_auto] md:items-center md:gap-6">
+    <article class="grid gap-4 rounded-2xl border border-ink-200 bg-white p-5 transition hover:shadow-[0_10px_30px_rgba(7,31,74,0.10)] md:grid-cols-[minmax(0,14.5rem)_minmax(0,1fr)_auto] md:items-center md:gap-6">
         <div class="flex min-w-0 items-center gap-3">
-            <span class="grid size-11 shrink-0 place-items-center rounded-[10px] bg-ink-150 text-[13px] font-extrabold text-brand-900">{{ ticket.airline.code }}</span>
+            <AirlineLogo :airline="ticket.airline" class="h-11 w-16 shrink-0" />
             <div class="min-w-0">
                 <Link :href="route('flight-tickets.show', ticket.id)" class="block truncate text-[15px] font-bold text-ink-900 hover:text-brand-700">{{ ticket.airline.name }}</Link>
                 <p class="truncate text-xs text-ink-500">{{ flightNumbers }} · {{ ticket.cabin_class }}</p>
