@@ -11,12 +11,9 @@ const hotelLabel = (hotel) => (hotel.stars ? `Bintang ${hotel.stars}` : hotel.na
 
 <template>
     <article class="flex flex-col overflow-hidden rounded-[18px] border border-ink-200 bg-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(14,90,77,0.12)]">
-        <div class="relative flex h-[150px] items-end bg-brand-900 p-4">
-            <svg class="absolute inset-0 size-full" viewBox="0 0 340 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-                <path d="M0 150V110h40V80l20-18 20 18v30h30V60h14V40l8-14 8 14v20h14v50h40V90h60v20h30V70l14-22 14 22v40h28v40z" fill="#0E5A4D" />
-                <circle cx="285" cy="34" r="14" fill="#F2C76B" opacity=".9" />
-                <circle cx="291" cy="30" r="12" fill="#0A3F37" />
-            </svg>
+        <div class="relative flex h-[170px] items-end p-4">
+            <img :src="umrohPackage.image_url" :alt="`Foto ${umrohPackage.name}`" loading="lazy" class="absolute inset-0 size-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-t from-brand-950/70 via-brand-950/10 to-transparent" aria-hidden="true" />
             <span class="relative rounded-full bg-gold-300 px-2.5 py-1 text-xs font-extrabold text-gold-950">{{ umrohPackage.duration_days }} HARI</span>
         </div>
 

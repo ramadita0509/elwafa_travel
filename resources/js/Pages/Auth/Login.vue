@@ -86,5 +86,12 @@ const submit = () => {
                 </PrimaryButton>
             </div>
         </form>
+
+        <p v-if="route().has('register')" class="mt-6 text-center text-sm text-gray-600">
+            Belum punya akun?
+            <Link :href="route('register')" class="font-medium underline text-gray-900 hover:text-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                Daftar di sini
+            </Link>
+        </p>
     </AuthenticationCard>
 </template>

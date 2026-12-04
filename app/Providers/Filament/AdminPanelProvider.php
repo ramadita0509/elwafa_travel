@@ -28,6 +28,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->authGuard('admin')
             ->brandName('Elwafa Admin')
             ->brandLogo(fn (): View => view('filament.admin.brand-logo'))
             ->brandLogoHeight('2.25rem')

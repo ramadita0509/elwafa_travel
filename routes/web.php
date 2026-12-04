@@ -9,10 +9,10 @@ use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\UmrohBookingController;
 use App\Http\Controllers\UmrohPackageController;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::inertia('/profil-perusahaan', 'CompanyProfile')->name('company-profile');
 
 Route::get('/tiket-pesawat', [FlightTicketController::class, 'index'])->name('flight-tickets.index');
 Route::get('/tiket-pesawat/{flightTicket}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
@@ -26,9 +26,7 @@ Route::middleware([
     config('jetstream.auth_session'),
     'verified',
 ])->group(function () {
-    Route::get('/dashboard', fn (Request $request): RedirectResponse => $request->user()->isAdmin()
-        ? redirect('/admin')
-        : to_route('bookings.index'))->name('dashboard');
+    Route::get('/dashboard', fn (): RedirectResponse => to_route('bookings.index'))->name('dashboard');
 
     Route::get('/tiket-pesawat/{flightTicket}/pesan', [FlightBookingController::class, 'create'])->name('flight-bookings.create');
     Route::post('/tiket-pesawat/{flightTicket}/pesan', [FlightBookingController::class, 'store'])->name('flight-bookings.store');

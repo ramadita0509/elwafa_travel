@@ -6,6 +6,7 @@ use App\Models\Airline;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -224,5 +225,37 @@ class CatalogTest extends TestCase
             ->where('umrohPackage.room_prices.1.value', 'double')
             ->has('umrohPackage.room_prices', 2)
             ->where('umrohPackage.includes', ['Tiket PP', 'Visa', 'Hotel']));
+    }
+
+    public function test_umroh_package_detail_shows_photo_description_and_numbered_itinerary(): void
+    {
+        $package = UmrohPackage::factory()->create([
+            'image_path' => 'umroh-packages/kaaba.jpg',
+            'description' => 'Program umroh bersama muthawwif berpengalaman.',
+            'itinerary' => [
+                ['title' => 'Berangkat dari Jakarta', 'description' => 'Kumpul di bandara.'],
+                ['title' => '', 'description' => 'Item tanpa judul diabaikan.'],
+                ['title' => 'Umroh pertama', 'description' => null],
+            ],
+        ]);
+
+        $response = $this->get("/paket-umroh/{$package->id}");
+
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('umrohPackage.image_url', Storage::disk('public')->url('umroh-packages/kaaba.jpg'))
+            ->where('umrohPackage.description', 'Program umroh bersama muthawwif berpengalaman.')
+            ->where('umrohPackage.itinerary', [
+                ['day' => 1, 'title' => 'Berangkat dari Jakarta', 'description' => 'Kumpul di bandara.'],
+                ['day' => 2, 'title' => 'Umroh pertama', 'description' => null],
+            ]));
+    }
+
+    public function test_umroh_packages_without_a_photo_use_a_default_holy_city_photo(): void
+    {
+        $package = UmrohPackage::factory()->create();
+
+        $this->get("/paket-umroh/{$package->id}")->assertInertia(fn (Assert $page) => $page
+            ->where('umrohPackage.image_url', fn (string $url): bool => str_contains($url, '/images/umroh/'))
+            ->where('umrohPackage.itinerary', []));
     }
 }

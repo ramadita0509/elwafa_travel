@@ -1,11 +1,13 @@
-<template>
-    <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 bg-gray-100">
-        <div>
-            <slot name="logo" />
-        </div>
+<script setup>
+import AppLayout from '@/Layouts/AppLayout.vue';
+</script>
 
-        <div class="w-full sm:max-w-md mt-6 px-6 py-4 bg-white shadow-md overflow-hidden sm:rounded-lg">
-            <slot />
+<template>
+    <AppLayout>
+        <div class="flex justify-center px-6 py-12 sm:py-16">
+            <div class="w-full max-w-md rounded-2xl border border-ink-200 bg-white px-6 py-6 shadow-sm sm:px-8">
+                <slot />
+            </div>
         </div>
-    </div>
+    </AppLayout>
 </template>

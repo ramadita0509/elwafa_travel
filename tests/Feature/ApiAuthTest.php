@@ -67,6 +67,16 @@ class ApiAuthTest extends TestCase
         $this->assertSame(0, $user->tokens()->count());
     }
 
+    public function test_admin_accounts_cannot_get_a_token(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->postJson('/api/v1/auth/login', ['email' => $admin->email, 'password' => 'password', 'device_name' => 'iPhone']);
+
+        $response->assertUnprocessable()->assertJsonValidationErrors(['email' => 'Akun admin hanya bisa masuk melalui panel admin.']);
+        $this->assertSame(0, $admin->tokens()->count());
+    }
+
     public function test_accounts_with_two_factor_authentication_cannot_get_a_token(): void
     {
         $user = User::factory()->create(['two_factor_secret' => encrypt('secret')]);

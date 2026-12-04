@@ -24,7 +24,7 @@ class ImportInventoryPageTest extends TestCase
         Airline::factory()->create(['code' => 'SV', 'name' => 'Saudia']);
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
         $page = Livewire::test(ImportInventory::class)
             ->fillForm(['spreadsheet' => $this->filledTemplate()])
             ->call('analyze')
@@ -46,7 +46,7 @@ class ImportInventoryPageTest extends TestCase
     public function test_a_file_that_is_not_the_template_is_refused(): void
     {
         Storage::fake('local');
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->admin()->create(), 'admin');
 
         Livewire::test(ImportInventory::class)
             ->fillForm(['spreadsheet' => UploadedFile::fake()->createWithContent('acak.csv', "nama,alamat\nBudi,Jakarta\n")])

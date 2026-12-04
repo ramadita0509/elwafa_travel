@@ -16,7 +16,48 @@ class AdminPanelAccessTest extends TestCase
     {
         $customer = User::factory()->create();
 
-        $this->actingAs($customer)->get('/admin')->assertForbidden();
+        $this->actingAs($customer, 'admin')->get('/admin')->assertForbidden();
+    }
+
+    public function test_a_public_website_login_does_not_open_the_admin_panel(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin, 'web')->get('/admin')->assertRedirect('/admin/login');
+    }
+
+    public function test_admins_cannot_log_in_through_the_public_login_page(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])
+            ->assertSessionHasErrors(['email' => 'Akun admin hanya bisa masuk melalui panel admin.']);
+
+        $this->assertGuest('web');
+    }
+
+    public function test_logging_out_of_the_admin_panel_keeps_the_website_session(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($customer, 'web')->actingAs($admin, 'admin')
+            ->post('/admin/logout');
+
+        $this->assertGuest('admin');
+        $this->assertAuthenticatedAs($customer, 'web');
+    }
+
+    public function test_logging_out_of_the_website_keeps_the_admin_session(): void
+    {
+        $customer = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin, 'admin')->actingAs($customer, 'web')
+            ->post('/logout');
+
+        $this->assertGuest('web');
+        $this->assertAuthenticatedAs($admin, 'admin');
     }
 
     public function test_guests_are_sent_to_the_admin_login(): void
@@ -48,7 +89,7 @@ class AdminPanelAccessTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->get($url)->assertOk();
+        $this->actingAs($admin, 'admin')->get($url)->assertOk();
     }
 
     public function test_only_super_admins_can_manage_users(): void
@@ -56,7 +97,7 @@ class AdminPanelAccessTest extends TestCase
         $admin = User::factory()->admin()->create();
         $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
 
-        $this->actingAs($admin)->get('/admin/users')->assertForbidden();
-        $this->actingAs($superAdmin)->get('/admin/users')->assertOk();
+        $this->actingAs($admin, 'admin')->get('/admin/users')->assertForbidden();
+        $this->actingAs($superAdmin, 'admin')->get('/admin/users')->assertOk();
     }
 }

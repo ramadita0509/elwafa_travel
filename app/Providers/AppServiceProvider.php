@@ -2,14 +2,18 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\Auth\AdminLogoutController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use App\Models\User;
+use Filament\Auth\Http\Controllers\LogoutController;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController as FortifyAuthenticatedSessionController;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LogoutController::class, AdminLogoutController::class);
+        $this->app->bind(FortifyAuthenticatedSessionController::class, AuthenticatedSessionController::class);
     }
 
     /**

@@ -35,6 +35,10 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
         }
 
+        if ($user->isAdmin()) {
+            throw ValidationException::withMessages(['email' => 'Akun admin hanya bisa masuk melalui panel admin.']);
+        }
+
         if ($user->two_factor_confirmed_at !== null) {
             throw ValidationException::withMessages(['email' => 'Akun dengan verifikasi dua langkah belum bisa masuk lewat aplikasi. Silakan masuk lewat website.']);
         }

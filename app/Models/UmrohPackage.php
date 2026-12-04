@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Storage;
 
 class UmrohPackage extends Model
 {
@@ -26,6 +27,8 @@ class UmrohPackage extends Model
     protected $fillable = [
         'code',
         'name',
+        'image_path',
+        'description',
         'duration_days',
         'departure_date',
         'return_date',
@@ -43,6 +46,7 @@ class UmrohPackage extends Model
         'price_double',
         'includes',
         'excludes',
+        'itinerary',
         'down_payment',
         'payment_deadline',
         'status',
@@ -67,6 +71,7 @@ class UmrohPackage extends Model
             'price_triple' => 'integer',
             'price_double' => 'integer',
             'down_payment' => 'integer',
+            'itinerary' => 'array',
         ];
     }
 
@@ -94,6 +99,36 @@ class UmrohPackage extends Model
             RoomType::Triple => $this->price_triple,
             RoomType::Double => $this->price_double,
         };
+    }
+
+    /**
+     * Foto unggahan admin, atau foto Masjidil Haram / Masjid Nabawi bawaan secara bergantian.
+     */
+    public function imageUrl(): string
+    {
+        if ($this->image_path) {
+            return Storage::disk('public')->url($this->image_path);
+        }
+
+        return asset($this->id % 2 === 0 ? 'images/umroh/madinah.jpg' : 'images/umroh/makkah.jpg');
+    }
+
+    /**
+     * Itinerary per hari, berurutan mulai hari ke-1.
+     *
+     * @return list<array{day: int, title: string, description: ?string}>
+     */
+    public function itineraryDays(): array
+    {
+        return collect($this->itinerary ?? [])
+            ->filter(fn (array $item): bool => filled($item['title'] ?? null))
+            ->values()
+            ->map(fn (array $item, int $index): array => [
+                'day' => $index + 1,
+                'title' => $item['title'],
+                'description' => $item['description'] ?? null,
+            ])
+            ->all();
     }
 
     /**

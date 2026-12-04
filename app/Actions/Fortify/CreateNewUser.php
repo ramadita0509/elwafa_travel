@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -15,6 +16,9 @@ class CreateNewUser implements CreatesNewUsers
     /**
      * Validate and create a newly registered user.
      *
+     * Pendaftaran publik selalu menghasilkan role pelanggan, sehingga akun baru
+     * tidak pernah bisa membuka panel admin.
+     *
      * @param  array<string, string>  $input
      */
     public function create(array $input): User
@@ -27,11 +31,12 @@ class CreateNewUser implements CreatesNewUsers
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
 
-        return User::create([
+        return User::forceCreate([
             'name' => $input['name'],
             'email' => $input['email'],
             'phone' => $input['phone'] ?? null,
             'password' => Hash::make($input['password']),
+            'role' => UserRole::Customer,
         ]);
     }
 }

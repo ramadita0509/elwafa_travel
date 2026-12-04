@@ -24,7 +24,7 @@ class BookingPaymentVerificationTest extends TestCase
         $proof = PaymentProof::factory()->create();
         $booking = $proof->booking;
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
         Livewire::test(ViewBooking::class, ['record' => $booking->getRouteKey()])
             ->callAction('approvePayment')
             ->assertNotified('Booking ditandai lunas');
@@ -43,7 +43,7 @@ class BookingPaymentVerificationTest extends TestCase
         $proof = PaymentProof::factory()->create();
         $booking = $proof->booking;
 
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
         Livewire::test(ViewBooking::class, ['record' => $booking->getRouteKey()])
             ->callAction('rejectPayment', data: ['reason' => 'Nominal tidak sesuai'])
             ->assertHasNoFormErrors();
@@ -59,7 +59,7 @@ class BookingPaymentVerificationTest extends TestCase
     {
         $proof = PaymentProof::factory()->create();
 
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->admin()->create(), 'admin');
         Livewire::test(ViewBooking::class, ['record' => $proof->booking->getRouteKey()])
             ->callAction('rejectPayment', data: ['reason' => ''])
             ->assertHasFormErrors(['reason' => 'required']);
@@ -84,7 +84,7 @@ class BookingPaymentVerificationTest extends TestCase
     {
         $booking = Booking::factory()->create(['status' => BookingStatus::Paid]);
 
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->admin()->create(), 'admin');
         Livewire::test(ViewBooking::class, ['record' => $booking->getRouteKey()])
             ->assertActionHidden('approvePayment')
             ->assertActionHidden('rejectPayment');
