@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController as FortifyAuthenticatedSessionController;
 use Laravel\Passkeys\Passkeys;
@@ -48,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureRateLimiting();
 
+        VerifyEmail::createUrlUsing(fn (object $notifiable): string => $this->verificationUrlFor($notifiable));
+
         VerifyEmail::toMailUsing(fn (object $notifiable, string $url): MailMessage => (new MailMessage)
             ->subject('Verifikasi email Anda - '.config('app.name'))
             ->greeting("Halo, {$notifiable->name}!")
@@ -56,6 +59,30 @@ class AppServiceProvider extends ServiceProvider
             ->line('Setelah email terverifikasi, Anda bisa memesan tiket pesawat dan paket umroh.')
             ->line('Jika Anda tidak merasa mendaftar, abaikan email ini.')
             ->salutation('Salam, Tim El Wafa Travel'));
+    }
+
+    /**
+     * Build the verification link on APP_URL rather than the host of the current request. A customer registering
+     * from the Android emulator reaches the API at 10.0.2.2, which no other device can open, and the host is part
+     * of the signature, so the link cannot simply be edited afterwards. The link goes to a route that needs no web
+     * session, so a customer who only uses the mobile app can open it in any browser.
+     */
+    private function verificationUrlFor(object $notifiable): string
+    {
+        URL::forceRootUrl(config('app.url'));
+
+        try {
+            return URL::temporarySignedRoute(
+                'verification.confirm',
+                now()->addMinutes(config('auth.verification.expire', 60)),
+                [
+                    'customer' => $notifiable->getKey(),
+                    'hash' => sha1($notifiable->getEmailForVerification()),
+                ],
+            );
+        } finally {
+            URL::forceRootUrl(null);
+        }
     }
 
     /**

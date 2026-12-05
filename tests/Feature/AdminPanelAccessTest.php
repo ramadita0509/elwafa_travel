@@ -143,4 +143,17 @@ class AdminPanelAccessTest extends TestCase
             ->assertSee($admin->email)
             ->assertDontSee($customer->email);
     }
+
+    public function test_customer_directory_only_shows_customers_with_verified_emails(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $verifiedCustomer = Customer::factory()->create();
+        $unverifiedCustomer = Customer::factory()->unverified()->create();
+
+        $this->actingAs($admin, 'admin')->get('/admin/customers')->assertOk();
+
+        Livewire::test(ListCustomers::class)
+            ->assertSee($verifiedCustomer->email)
+            ->assertDontSee($unverifiedCustomer->email);
+    }
 }

@@ -41,7 +41,9 @@ class CustomerResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->orderBy('name');
+        return parent::getEloquentQuery()
+            ->whereNotNull('email_verified_at')
+            ->orderBy('name');
     }
 
     public static function table(Table $table): Table

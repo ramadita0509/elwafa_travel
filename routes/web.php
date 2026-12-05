@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\ConfirmEmailVerificationController;
 use App\Http\Controllers\BookingCheckController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingInvoiceDownloadController;
@@ -23,6 +24,9 @@ Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umro
 Route::get('/paket-umroh/{umrohPackage:slug}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
 Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
 Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
+Route::get('/email/konfirmasi/{customer}/{hash}', ConfirmEmailVerificationController::class)
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.confirm');
 Route::get('/admin/invoices/{invoice:invoice_number}/preview', [InvoiceController::class, 'show'])
     ->middleware('auth:admin')
     ->name('admin.invoices.show');

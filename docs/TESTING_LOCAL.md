@@ -4,8 +4,8 @@ Panduan ini untuk developer yang ingin menjalankan aplikasi di komputer sendiri 
 
 ## 1. Kebutuhan
 
-- PHP 8.5, Composer
-- Node.js + npm
+- PHP 8.3+ (proyek saat ini diuji dengan PHP 8.5), Composer
+- Node.js 22 LTS + npm
 - MySQL (database `elwafa_travel`)
 - [MailHog](https://github.com/mailhog/MailHog) untuk menangkap email: `brew install mailhog`
 
@@ -52,7 +52,7 @@ Biarkan terminal ini terbuka selama mengetes.
 
 ## 4. Mengetes email dengan MailHog
 
-Semua email aplikasi (verifikasi email, notifikasi pesanan ke admin, reset kata sandi) ditangkap oleh MailHog. **Tidak ada email yang benar-benar terkirim ke luar**, jadi aman memakai alamat email apa pun.
+Semua email aplikasi (verifikasi email, notifikasi pesanan ke admin, pengingat pembayaran pelanggan, reset kata sandi) ditangkap oleh MailHog. **Tidak ada email yang benar-benar terkirim ke luar**, jadi aman memakai alamat email apa pun.
 
 1. Jalankan MailHog di terminal terpisah dan biarkan terbuka:
 
@@ -93,14 +93,15 @@ Semua email aplikasi (verifikasi email, notifikasi pesanan ke admin, reset kata 
 5. Akun sekarang terverifikasi dan bisa memesan.
 6. Opsional: di halaman verifikasi, klik **Kirim Ulang Email Verifikasi**. Email baru akan masuk ke MailHog.
 
-### b. Booking & notifikasi ke admin
+### b. Booking & notifikasi email
 
 1. Login sebagai pelanggan yang sudah terverifikasi.
 2. Pilih tiket di beranda atau di menu **Tiket Pesawat**, lalu klik **Pesan** dan isi data penumpang.
 3. Setelah booking dibuat, Anda diarahkan ke halaman detail booking. Di sana tampil kode booking, total transfer (sudah termasuk kode unik), dan batas bayar.
-4. Di MailHog akan masuk email **"Pesanan baru EWF-…"** untuk setiap user ber-role admin atau super admin. Isinya detail pesanan dan tombol **Lihat di Panel Admin**.
+4. Di MailHog, admin dan super admin menerima email **"Pesanan baru EWF-…"** berisi detail pesanan dan tombol **Lihat di Panel Admin**.
+5. Pelanggan menerima email pengingat berisi jumlah transfer, batas bayar, dan tombol untuk melihat detail booking. Email dikirim ke alamat kontak booking; bila kosong, sistem menggunakan email akun pelanggan.
 
-Ulangi untuk **Paket Umroh** (pilih tipe kamar).
+Ulangi untuk **Paket Umrah** (pilih tipe kamar). Batas awal pembayaran adalah 1 jam.
 
 ### c. Upload bukti transfer & verifikasi admin
 
@@ -119,18 +120,24 @@ Di beranda, isi **kode booking** dan **nomor HP** pemesan di kotak "Sudah pesan?
 
 ### f. Booking kedaluwarsa
 
-Booking yang belum dibayar sampai batas waktu otomatis dibatalkan, dan seatnya dikembalikan. Untuk mencoba tanpa menunggu:
+Booking yang belum dibayar dalam 1 jam otomatis kedaluwarsa dengan status **Gagal bayar**, dan seat-nya dikembalikan. Bukti transfer yang ditolak memberi waktu 3 jam untuk unggah ulang. Untuk mencoba tanpa menunggu:
 
 ```bash
 php artisan bookings:expire
 ```
 
-Di server, perintah ini dijalankan scheduler setiap 5 menit (`php artisan schedule:work` untuk mencobanya di lokal).
+Di server, Laravel scheduler harus dijalankan setiap menit. Untuk mencobanya di lokal, jalankan perintah berikut di terminal terpisah:
+
+```bash
+php artisan schedule:work
+```
 
 ### g. Panel admin
 
 - Login: http://localhost:8000/admin, dengan akun `admin@elwafa.test` / `password`.
 - Coba juga menu **Import Excel** memakai template di halaman tersebut (`public/templates/template-import-elwafa.xlsx`).
+- Di menu **Invoice**, buat invoice manual, lihat preview/download PDF, atau void invoice untuk menyimpan riwayat pembatalan.
+- Pada daftar **Tiket Pesawat**, tiket dengan sisa seat 0 tampil sebagai **Habis** dan dapat dicari melalui filter status.
 
 ## 6. Mengetes API mobile
 

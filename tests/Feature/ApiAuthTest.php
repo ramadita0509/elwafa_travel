@@ -14,7 +14,7 @@ class ApiAuthTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_customer_can_register_and_receives_a_token(): void
+    public function test_a_customer_can_register_without_being_logged_in(): void
     {
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Ahmad Fauzi',
@@ -22,17 +22,17 @@ class ApiAuthTest extends TestCase
             'phone' => '081234567890',
             'password' => 'rahasia-sekali-123',
             'password_confirmation' => 'rahasia-sekali-123',
-            'device_name' => 'Pixel 8',
         ]);
 
         $response->assertCreated()
+            ->assertJsonPath('message', 'Akun berhasil dibuat. Silakan verifikasi email Anda sebelum masuk.')
             ->assertJsonPath('user.email', 'ahmad@example.com')
             ->assertJsonPath('user.email_verified', false)
-            ->assertJsonPath('user.phone', '081234567890');
-        $this->assertNotEmpty($response->json('token'));
+            ->assertJsonPath('user.phone', '081234567890')
+            ->assertJsonMissingPath('token');
 
         $user = Customer::sole();
-        $this->assertSame('Pixel 8', $user->tokens()->sole()->name);
+        $this->assertSame(0, $user->tokens()->count());
     }
 
     public function test_registering_through_the_api_emails_a_verification_link(): void
@@ -45,10 +45,35 @@ class ApiAuthTest extends TestCase
             'phone' => '081234567890',
             'password' => 'rahasia-sekali-123',
             'password_confirmation' => 'rahasia-sekali-123',
-            'device_name' => 'Pixel 8',
         ])->assertCreated();
 
         Notification::assertSentTo(Customer::sole(), VerifyEmail::class);
+    }
+
+    public function test_the_verification_link_uses_the_app_url_not_the_emulator_host(): void
+    {
+        config(['app.url' => 'http://localhost:8000']);
+        Notification::fake();
+
+        $this->postJson('http://10.0.2.2:8000/api/v1/auth/register', [
+            'name' => 'Ahmad Fauzi',
+            'email' => 'ahmad@example.com',
+            'phone' => '081234567890',
+            'password' => 'rahasia-sekali-123',
+            'password_confirmation' => 'rahasia-sekali-123',
+        ])->assertCreated();
+
+        $customer = Customer::sole();
+
+        Notification::assertSentTo($customer, VerifyEmail::class, function (VerifyEmail $notification) use ($customer): bool {
+            $verificationUrl = $notification->toMail($customer)->actionUrl;
+
+            $this->assertStringStartsWith('http://localhost:8000/email/konfirmasi/', $verificationUrl);
+            $this->get($verificationUrl)->assertOk();
+            $this->assertTrue($customer->fresh()->hasVerifiedEmail());
+
+            return true;
+        });
     }
 
     public function test_an_unverified_customer_can_ask_for_a_new_verification_link(): void
@@ -78,7 +103,6 @@ class ApiAuthTest extends TestCase
             'email' => 'penyusup@example.com',
             'password' => 'rahasia-sekali-123',
             'password_confirmation' => 'rahasia-sekali-123',
-            'device_name' => 'Pixel 8',
             'role' => 'super_admin',
         ])->assertCreated();
 
@@ -94,6 +118,23 @@ class ApiAuthTest extends TestCase
 
         $response->assertOk()->assertJsonPath('user.id', $user->id);
         $this->assertSame(1, $user->tokens()->count());
+    }
+
+    public function test_an_unverified_customer_cannot_log_in(): void
+    {
+        $user = Customer::factory()->unverified()->create();
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'device_name' => 'iPhone',
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'email' => 'Email Anda belum diverifikasi. Silakan buka tautan verifikasi di email Anda sebelum masuk.',
+            ]);
+        $this->assertSame(0, $user->tokens()->count());
     }
 
     public function test_a_wrong_password_is_rejected(): void

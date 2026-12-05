@@ -22,13 +22,14 @@ class AuthController extends Controller
 {
     public function register(Request $request, CreateNewUser $createNewUser): JsonResponse
     {
-        $request->validate(['device_name' => ['required', 'string', 'max:100']]);
-
         $user = $createNewUser->create($request->only(['name', 'email', 'phone', 'password', 'password_confirmation']));
 
         event(new Registered($user));
 
-        return $this->tokenResponse($user, $request->string('device_name')->toString(), Response::HTTP_CREATED);
+        return response()->json([
+            'message' => 'Akun berhasil dibuat. Silakan verifikasi email Anda sebelum masuk.',
+            'user' => UserResource::make($user),
+        ], Response::HTTP_CREATED);
     }
 
     public function login(LoginRequest $request): JsonResponse
@@ -47,6 +48,12 @@ class AuthController extends Controller
 
         if (! Hash::check($request->validated('password'), $customer->password)) {
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+        }
+
+        if (! $customer->hasVerifiedEmail()) {
+            throw ValidationException::withMessages([
+                'email' => 'Email Anda belum diverifikasi. Silakan buka tautan verifikasi di email Anda sebelum masuk.',
+            ]);
         }
 
         if ($customer->two_factor_confirmed_at !== null) {
