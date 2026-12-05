@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>Invoice {{ $booking->invoice_number ?: $booking->code }}</title>
+    <title>Invoice {{ $invoice['number'] }}</title>
     <style>
         @page {
             margin: 34px 38px;
@@ -41,6 +41,11 @@
             font-size: 9px;
             font-weight: bold;
             padding: 6px 10px;
+        }
+
+        .status.voided {
+            background: #fef3f2;
+            color: #b42318;
         }
 
         .label,
@@ -152,12 +157,14 @@
         <tr>
             <td><img class="logo" src="{{ $logoPath }}" alt="El Wafa Travel"></td>
             <td class="right">
-                <span class="status">PEMBAYARAN LUNAS</span>
+                <span class="status {{ $isVoided ? 'voided' : '' }}">{{ $isVoided ? 'INVOICE DI-VOID' : ($booking ? 'PEMBAYARAN LUNAS' : 'INVOICE DITERBITKAN') }}</span>
                 <div class="label" style="margin-top: 10px;">NO. INVOICE</div>
-                <div class="invoice-number">{{ $booking->invoice_number ?: $booking->code }}</div>
-                <div class="muted" style="margin-top: 5px;">Kode booking: {{ $booking->code }}</div>
-                @if ($booking->pnrForCustomer())
-                    <div class="pnr">Kode PNR: {{ $booking->pnrForCustomer() }}</div>
+                <div class="invoice-number">{{ $invoice['number'] }}</div>
+                @if ($booking)
+                    <div class="muted" style="margin-top: 5px;">Kode booking: {{ $booking->code }}</div>
+                    @if ($booking->pnrForCustomer())
+                        <div class="pnr">Kode PNR: {{ $booking->pnrForCustomer() }}</div>
+                    @endif
                 @endif
             </td>
         </tr>
@@ -168,32 +175,39 @@
         <tr>
             <td style="width: 34%;">
                 <div class="label">Nama</div>
-                <div class="value">{{ $booking->contact_name }}</div>
+                <div class="value">{{ $invoice['billing_name'] }}</div>
             </td>
             <td style="width: 38%;">
                 <div class="label">Alamat Email</div>
-                <div class="value">{{ $booking->contact_email ?: '—' }}</div>
+                <div class="value">{{ $invoice['billing_email'] ?: '—' }}</div>
             </td>
             <td style="width: 28%;">
                 <div class="label">Nomor Telepon</div>
-                <div class="value">{{ $booking->contact_phone }}</div>
+                <div class="value">{{ $invoice['billing_phone'] ?: '—' }}</div>
             </td>
         </tr>
     </table>
 
-    <h2>Detail Pembayaran</h2>
+    <h2>{{ $booking ? 'Detail Pembayaran' : 'Rincian Invoice' }}</h2>
     <table class="payment-meta">
         <tr>
-            <td>
-                <div class="label">Waktu Pembayaran</div>
-                <div class="value">{{ $booking->paid_at?->timezone('Asia/Jakarta')->translatedFormat('l, d F Y, H:i') }} WIB</div>
-            </td>
-            <td>
-                <div class="label">Metode Pembayaran</div>
-                <div class="value">
-                    Transfer bank{{ $booking->paymentProofs->first()?->sender_bank ? ' · '.$booking->paymentProofs->first()->sender_bank : '' }}
-                </div>
-            </td>
+            @if ($booking)
+                <td>
+                    <div class="label">Waktu Pembayaran</div>
+                    <div class="value">{{ $booking->paid_at?->timezone('Asia/Jakarta')->translatedFormat('l, d F Y, H:i') }} WIB</div>
+                </td>
+                <td>
+                    <div class="label">Metode Pembayaran</div>
+                    <div class="value">
+                        Transfer bank{{ $booking->paymentProofs->first()?->sender_bank ? ' · '.$booking->paymentProofs->first()->sender_bank : '' }}
+                    </div>
+                </td>
+            @else
+                <td colspan="2">
+                    <div class="label">Tanggal Terbit</div>
+                    <div class="value">{{ \Illuminate\Support\Carbon::parse($invoice['issued_at'])->timezone('Asia/Jakarta')->translatedFormat('l, d F Y, H:i') }} WIB</div>
+                </td>
+            @endif
         </tr>
     </table>
 
@@ -201,52 +215,65 @@
         <thead>
             <tr>
                 <th style="width: 6%;">No.</th>
-                <th style="width: 19%;">Jenis Produk</th>
                 <th>Deskripsi</th>
-                <th class="amount" style="width: 20%;">Jumlah Total</th>
+                <th class="amount" style="width: 10%;">Jumlah</th>
+                <th class="amount" style="width: 20%;">Harga satuan</th>
+                <th class="amount" style="width: 20%;">Subtotal</th>
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td>1</td>
-                <td>{{ $booking->bookable instanceof \App\Models\UmrohPackage ? 'Paket Umroh' : 'Tiket Pesawat' }}</td>
-                <td>
-                    <div class="product-name">{{ $booking->productLabel() }}</div>
-                    @if ($booking->bookable instanceof \App\Models\FlightTicket)
-                        <div class="muted" style="line-height: 1.5; margin-top: 5px;">
-                            Pergi · {{ $booking->bookable->departure_flight_number }} · {{ $booking->bookable->departure_date->translatedFormat('d F Y') }}<br>
-                            Berangkat {{ substr($booking->bookable->departure_time, 0, 5) }} · Perkiraan tiba {{ substr($booking->bookable->arrival_time, 0, 5) }}<br>
-                            Transit: {{ $booking->bookable->transit ?: 'Langsung' }}
-                            @if ($booking->bookable->return_date)
-                                <br>Pulang · {{ $booking->bookable->return_flight_number }} · {{ $booking->bookable->return_date->translatedFormat('d F Y') }}<br>
-                                Berangkat {{ $booking->bookable->return_departure_time ? substr($booking->bookable->return_departure_time, 0, 5) : '—' }} ·
-                                Perkiraan tiba {{ $booking->bookable->return_arrival_time ? substr($booking->bookable->return_arrival_time, 0, 5) : '—' }}
+            @foreach ($invoice['items'] as $index => $item)
+                <tr>
+                    <td>{{ $index + 1 }}</td>
+                    <td>
+                        <div class="product-name">{{ $item['description'] }}</div>
+                        @if ($index === 0 && $booking)
+                            @if ($booking->bookable instanceof \App\Models\FlightTicket)
+                                <div class="muted" style="line-height: 1.5; margin-top: 5px;">
+                                    Pergi · {{ $booking->bookable->departure_flight_number }} · {{ $booking->bookable->departure_date->translatedFormat('d F Y') }}<br>
+                                    Berangkat {{ substr($booking->bookable->departure_time, 0, 5) }} · Perkiraan tiba {{ substr($booking->bookable->arrival_time, 0, 5) }}<br>
+                                    Transit: {{ $booking->bookable->transit ?: 'Langsung' }}
+                                    @if ($booking->bookable->return_date)
+                                        <br>Pulang · {{ $booking->bookable->return_flight_number }} · {{ $booking->bookable->return_date->translatedFormat('d F Y') }}<br>
+                                        Berangkat {{ $booking->bookable->return_departure_time ? substr($booking->bookable->return_departure_time, 0, 5) : '—' }} ·
+                                        Perkiraan tiba {{ $booking->bookable->return_arrival_time ? substr($booking->bookable->return_arrival_time, 0, 5) : '—' }}
+                                    @endif
+                                </div>
+                            @elseif ($booking->bookable?->departure_date)
+                                <div class="muted" style="margin-top: 4px;">Berangkat {{ $booking->bookable->departure_date->translatedFormat('d F Y') }}</div>
                             @endif
-                        </div>
-                    @elseif ($booking->bookable?->departure_date)
-                        <div class="muted" style="margin-top: 4px;">Berangkat {{ $booking->bookable->departure_date->translatedFormat('d F Y') }}</div>
-                    @endif
-                    <div class="muted" style="margin-top: 4px;">
-                        {{ $booking->adult_count + $booking->child_count + $booking->infant_count }} penumpang
-                        @if ($booking->room_type)
-                            · Kamar {{ $booking->room_type->getLabel() }}
+                            <div class="muted" style="margin-top: 4px;">
+                                {{ $booking->adult_count + $booking->child_count + $booking->infant_count }} penumpang
+                                @if ($booking->room_type)
+                                    · Kamar {{ $booking->room_type->getLabel() }}
+                                @endif
+                            </div>
                         @endif
-                    </div>
-                </td>
-                <td class="amount">Rp{{ number_format($booking->total_price, 0, ',', '.') }}</td>
-            </tr>
+                    </td>
+                    <td class="amount">{{ $item['quantity'] }}</td>
+                    <td class="amount">Rp{{ number_format($item['unit_price'], 0, ',', '.') }}</td>
+                    <td class="amount">Rp{{ number_format($item['quantity'] * $item['unit_price'], 0, ',', '.') }}</td>
+                </tr>
+            @endforeach
+            @if ($booking && $booking->unique_code)
+                <tr>
+                    <td colspan="4" class="total-label">Kode unik transfer</td>
+                    <td class="amount">Rp{{ number_format($booking->unique_code, 0, ',', '.') }}</td>
+                </tr>
+            @endif
             <tr>
-                <td colspan="3" class="total-label">Kode unik transfer</td>
-                <td class="amount">Rp{{ number_format($booking->unique_code, 0, ',', '.') }}</td>
-            </tr>
-            <tr>
-                <td colspan="3" class="total-label">Total Pembayaran</td>
-                <td class="total-amount">Rp{{ number_format($booking->amountDue(), 0, ',', '.') }}</td>
+                <td colspan="4" class="total-label">Total Invoice</td>
+                <td class="total-amount">Rp{{ number_format($invoice['amount'], 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
 
-    @if ($booking->passengers->isNotEmpty())
+    @if ($invoice['notes'])
+        <h2>Catatan invoice</h2>
+        <div class="muted">{{ $invoice['notes'] }}</div>
+    @endif
+
+    @if ($booking?->passengers?->isNotEmpty())
         <h2>Daftar Penumpang</h2>
         <table class="contact">
             @foreach ($booking->passengers as $passenger)

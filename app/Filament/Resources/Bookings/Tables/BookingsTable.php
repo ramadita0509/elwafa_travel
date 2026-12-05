@@ -33,12 +33,6 @@ class BookingsTable
                     ->searchable()
                     ->extraCellAttributes(['class' => 'booking-table-pinned-cell booking-table-pinned-code'])
                     ->extraHeaderAttributes(['class' => 'booking-table-pinned-cell booking-table-pinned-code']),
-                TextColumn::make('invoice_number')
-                    ->label('No. invoice')
-                    ->copyable()
-                    ->searchable()
-                    ->placeholder('-')
-                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('contact_name')
                     ->label('Pemesan')
                     ->description(fn (Booking $record): string => $record->contact_phone)
@@ -97,7 +91,6 @@ class BookingsTable
                 ActionGroup::make([
                     BookingActions::approve(),
                     BookingActions::reject(),
-                    BookingActions::editInvoiceNumber(),
                     BookingActions::cancel(),
                 ]),
             ]);

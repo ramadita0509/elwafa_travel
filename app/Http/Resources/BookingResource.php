@@ -20,6 +20,7 @@ class BookingResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'invoice_number' => $this->invoice_number,
+            'invoice_voided_at' => $this->invoice_voided_at?->toIso8601String(),
             'status' => ['value' => $this->status->value, 'label' => $this->status->getLabel()],
             'product' => $this->productSummary(),
             'contact_name' => $this->contact_name,

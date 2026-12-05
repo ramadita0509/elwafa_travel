@@ -15,6 +15,7 @@ use App\Notifications\BookingReceived;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,7 +24,9 @@ use Illuminate\Validation\ValidationException;
  */
 class CreateBooking
 {
-    public const int PAYMENT_WINDOW_HOURS = 24;
+    public const int PAYMENT_WINDOW_HOURS = 1;
+
+    public function __construct(private BookingCustomerNotifier $customerNotifier) {}
 
     /**
      * @param  array{contact_name: string, contact_phone: string, contact_email?: string|null, notes?: string|null}  $contact
@@ -84,6 +87,7 @@ class CreateBooking
         });
 
         $this->notifyAdmins($booking);
+        $this->notifyCustomer($booking);
 
         return $booking;
     }
@@ -97,6 +101,19 @@ class CreateBooking
         $admins = User::query()->whereIn('role', [UserRole::Admin, UserRole::SuperAdmin])->get();
 
         rescue(fn () => Notification::send($admins, new BookingReceived($booking)));
+    }
+
+    private function notifyCustomer(Booking $booking): void
+    {
+        $amountDue = Number::currency($booking->amountDue(), in: 'IDR', locale: 'id', precision: 0);
+        $paymentDeadline = $booking->expires_at->format('d/m/Y H:i').' WIB';
+
+        $this->customerNotifier->notify(
+            $booking,
+            'Menunggu pembayaran',
+            "Pesanan {$booking->code} telah kami terima dan menunggu pembayaran. Silakan segera transfer {$amountDue} sebelum {$paymentDeadline}. Seat ditahan sampai batas bayar. Setelah transfer, unggah bukti pembayaran melalui detail pesanan.",
+            "Segera lakukan pembayaran untuk pesanan {$booking->code}",
+        );
     }
 
     /**

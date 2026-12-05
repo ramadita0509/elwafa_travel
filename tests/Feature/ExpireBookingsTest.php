@@ -23,6 +23,7 @@ class ExpireBookingsTest extends TestCase
         $this->artisan('bookings:expire')->assertSuccessful();
 
         $this->assertSame(BookingStatus::Expired, $overdue->fresh()->status);
+        $this->assertSame('Gagal bayar', $overdue->fresh()->status->getLabel());
         $this->assertSame(BookingStatus::PendingPayment, $stillOpen->fresh()->status);
         $this->assertSame(BookingStatus::WaitingVerification, $awaitingCheck->fresh()->status);
         $this->assertSame(3, $ticket->fresh()->booked_seats);

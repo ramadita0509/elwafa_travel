@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
+use LogicException;
 
 class Booking extends Model
 {
@@ -26,6 +27,8 @@ class Booking extends Model
     protected $fillable = [
         'code',
         'invoice_number',
+        'invoice_data',
+        'invoice_voided_at',
         'customer_id',
         'bookable_type',
         'bookable_id',
@@ -55,12 +58,23 @@ class Booking extends Model
             'room_type' => RoomType::class,
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
+            'invoice_data' => 'array',
+            'invoice_voided_at' => 'datetime',
             'adult_count' => 'integer',
             'child_count' => 'integer',
             'infant_count' => 'integer',
             'total_price' => 'integer',
             'unique_code' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (Booking $booking): void {
+            if ($booking->getOriginal('invoice_number') !== null && $booking->isDirty('invoice_number')) {
+                throw new LogicException('Nomor invoice tidak dapat diubah setelah diterbitkan.');
+            }
+        });
     }
 
     public static function generateCode(): string
@@ -82,20 +96,7 @@ class Booking extends Model
      */
     public static function generateInvoiceNumber(?CarbonInterface $date = null): string
     {
-        $prefix = 'INV-'.($date ?? now())->format('Ym').'-';
-        $latest = static::where('invoice_number', 'like', "{$prefix}%")
-            ->lockForUpdate()
-            ->orderByDesc('invoice_number')
-            ->value('invoice_number');
-
-        $next = $latest !== null ? ((int) Str::afterLast($latest, '-')) + 1 : 1;
-
-        do {
-            $number = $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
-            $next++;
-        } while (static::where('invoice_number', $number)->exists());
-
-        return $number;
+        return Invoice::generateInvoiceNumber($date);
     }
 
     public function bookable(): MorphTo
@@ -106,6 +107,11 @@ class Booking extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class);
     }
 
     public function verifier(): BelongsTo
@@ -214,5 +220,52 @@ class Booking extends Model
     public function amountDue(): int
     {
         return $this->total_price + $this->unique_code;
+    }
+
+    /**
+     * The invoice values used by the customer-facing and admin invoice views.
+     *
+     * @return array{number: ?string, billing_name: string, billing_phone: ?string, billing_email: ?string, description: string, items: array<int, array{description: string, quantity: int, unit_price: int}>, amount: int, notes: ?string, issued_at: ?string}
+     */
+    public function invoiceDetails(): array
+    {
+        if ($this->invoice !== null) {
+            return $this->invoice->details();
+        }
+
+        $data = $this->invoice_data ?? [];
+
+        return [
+            'number' => $this->invoice_number,
+            'billing_name' => $data['billing_name'] ?? $this->contact_name,
+            'billing_phone' => array_key_exists('billing_phone', $data) ? $data['billing_phone'] : $this->contact_phone,
+            'billing_email' => array_key_exists('billing_email', $data) ? $data['billing_email'] : $this->contact_email,
+            'description' => $data['description'] ?? $this->productLabel(),
+            'items' => [[
+                'description' => $data['description'] ?? $this->productLabel(),
+                'quantity' => 1,
+                'unit_price' => max(0, (int) ($data['amount'] ?? $this->amountDue()) - $this->unique_code),
+            ]],
+            'amount' => (int) ($data['amount'] ?? $this->amountDue()),
+            'notes' => $data['notes'] ?? null,
+            'issued_at' => $this->paid_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Capture the booking's current invoice values when the invoice is first issued.
+     *
+     * @return array{billing_name: string, billing_phone: ?string, billing_email: ?string, description: string, amount: int, notes: null}
+     */
+    public function initialInvoiceData(): array
+    {
+        return [
+            'billing_name' => $this->contact_name,
+            'billing_phone' => $this->contact_phone,
+            'billing_email' => $this->contact_email,
+            'description' => $this->productLabel(),
+            'amount' => $this->amountDue(),
+            'notes' => null,
+        ];
     }
 }

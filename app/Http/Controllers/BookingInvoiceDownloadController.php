@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
 use App\Models\Booking;
+use App\Models\Invoice;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -15,30 +16,36 @@ class BookingInvoiceDownloadController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        return $this->download($booking);
+        $booking->load(['invoice', 'bookable.airline', 'passengers']);
+        $invoice = $booking->invoice;
+        abort_unless($booking->status === BookingStatus::Paid && $invoice !== null && ! $invoice->isVoided(), 404);
+
+        $booking->load(['paymentProofs' => fn ($query) => $query
+            ->where('status', PaymentProofStatus::Approved)
+            ->latest('reviewed_at')]);
+
+        return $this->download($invoice, $booking);
     }
 
-    public function admin(Booking $booking): Response
+    public function admin(Invoice $invoice): Response
     {
-        Gate::forUser(request()->user('admin'))->authorize('view', $booking);
-
-        return $this->download($booking);
-    }
-
-    private function download(Booking $booking): Response
-    {
-        abort_unless($booking->status === BookingStatus::Paid, 404);
-
-        $booking->load([
-            'bookable.airline',
-            'passengers',
-            'paymentProofs' => fn ($query) => $query
+        $invoice->load([
+            'booking.bookable.airline',
+            'booking.passengers',
+            'booking.paymentProofs' => fn ($query) => $query
                 ->where('status', PaymentProofStatus::Approved)
                 ->latest('reviewed_at'),
         ]);
 
+        return $this->download($invoice, $invoice->booking);
+    }
+
+    private function download(Invoice $invoice, ?Booking $booking): Response
+    {
         return Pdf::loadView('invoices.pdf', [
             'booking' => $booking,
+            'invoice' => $invoice->details(),
+            'isVoided' => $invoice->isVoided(),
             'company' => [
                 'name' => config('app.name'),
                 'address' => config('elwafa.address'),
@@ -48,6 +55,6 @@ class BookingInvoiceDownloadController extends Controller
             'logoPath' => public_path('images/brand/elwafa-logo.png'),
         ])
             ->setPaper('a4')
-            ->download(($booking->invoice_number ?: $booking->code).'.pdf');
+            ->download($invoice->invoice_number.'.pdf');
     }
 }

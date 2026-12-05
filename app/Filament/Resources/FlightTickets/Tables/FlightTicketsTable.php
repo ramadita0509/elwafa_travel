@@ -57,7 +57,15 @@ class FlightTicketsTable
                     ->sortable(),
                 TextColumn::make('status')
                     ->label('Status')
-                    ->badge(),
+                    ->badge()
+                    ->state(fn (FlightTicket $record): string => $record->status === TicketStatus::Active && $record->availableSeats() === 0
+                        ? 'Habis'
+                        : $record->status->getLabel())
+                    ->color(fn (FlightTicket $record): string => match (true) {
+                        $record->status === TicketStatus::Inactive => $record->status->getColor(),
+                        $record->availableSeats() === 0 => 'danger',
+                        default => $record->status->getColor(),
+                    }),
                 TextColumn::make('updated_at')
                     ->label('Diubah')
                     ->since()
@@ -79,7 +87,21 @@ class FlightTicketsTable
                     ->options(TripType::class),
                 SelectFilter::make('status')
                     ->label('Status')
-                    ->options(TicketStatus::class),
+                    ->options([
+                        'active' => TicketStatus::Active->getLabel(),
+                        'sold_out' => 'Habis',
+                        'inactive' => TicketStatus::Inactive->getLabel(),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'active' => $query
+                            ->where('status', TicketStatus::Active)
+                            ->whereColumn('booked_seats', '<', 'total_seats'),
+                        'sold_out' => $query
+                            ->where('status', TicketStatus::Active)
+                            ->whereColumn('booked_seats', '>=', 'total_seats'),
+                        'inactive' => $query->where('status', TicketStatus::Inactive),
+                        default => $query,
+                    }),
             ])
             ->recordActions([
                 EditAction::make(),

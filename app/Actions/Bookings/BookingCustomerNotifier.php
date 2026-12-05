@@ -13,12 +13,13 @@ class BookingCustomerNotifier
         string $title,
         string $message,
         string $subject,
+        ?string $emailRecipient = null,
     ): void {
         $booking->loadMissing('customer');
 
         $this->notifyInApp($booking, $title, $message, $subject);
 
-        $recipient = $booking->contact_email ?: $booking->customer?->email;
+        $recipient = $emailRecipient ?: $booking->contact_email ?: $booking->customer?->email;
 
         if ($recipient !== null) {
             rescue(fn () => Notification::route('mail', $recipient)->notify(

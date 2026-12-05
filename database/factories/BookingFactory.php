@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\FlightTicket;
+use App\Models\Invoice;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -56,6 +57,12 @@ class BookingFactory extends Factory
             'paid_at' => now(),
             'expires_at' => null,
             'invoice_number' => 'INV-'.now()->format('Ym').'-'.fake()->unique()->numerify('####'),
-        ]);
+        ])->afterCreating(function (Booking $booking): void {
+            $booking->loadMissing('bookable.airline');
+            Invoice::createForBooking(
+                $booking,
+                $booking->invoice_data ?? $booking->initialInvoiceData(),
+            );
+        });
     }
 }

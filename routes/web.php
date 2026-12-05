@@ -6,6 +6,7 @@ use App\Http\Controllers\BookingInvoiceDownloadController;
 use App\Http\Controllers\FlightBookingController;
 use App\Http\Controllers\FlightTicketController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentProofController;
 use App\Http\Controllers\UmrohBookingController;
@@ -22,10 +23,10 @@ Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umro
 Route::get('/paket-umroh/{umrohPackage:slug}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
 Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
 Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
-Route::get('/admin/invoices/{booking:code}', [BookingController::class, 'adminInvoice'])
+Route::get('/admin/invoices/{invoice:invoice_number}/preview', [InvoiceController::class, 'show'])
     ->middleware('auth:admin')
     ->name('admin.invoices.show');
-Route::get('/admin/invoices/{booking:code}/download', [BookingInvoiceDownloadController::class, 'admin'])
+Route::get('/admin/invoices/{invoice:invoice_number}/download', [BookingInvoiceDownloadController::class, 'admin'])
     ->middleware('auth:admin')
     ->name('admin.invoices.download');
 

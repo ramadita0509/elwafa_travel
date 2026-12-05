@@ -228,10 +228,12 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <p class="font-bold text-brand-900">Pembayaran lunas</p>
-                            <p v-if="booking.invoice_number" class="mt-0.5 font-mono text-xs font-bold text-brand-700">No. Invoice: {{ booking.invoice_number }}</p>
+                            <p v-if="booking.invoice_voided_at" class="mt-0.5 text-xs font-bold text-rose-700">Invoice telah dibatalkan</p>
+                            <p v-else-if="booking.invoice_number" class="mt-0.5 font-mono text-xs font-bold text-brand-700">No. Invoice: {{ booking.invoice_number }}</p>
                             <p class="mt-1 text-sm text-brand-800">Terima kasih! Tim kami akan menghubungi Anda untuk dokumen perjalanan.</p>
                         </div>
                         <Link
+                            v-if="booking.invoice_number && !booking.invoice_voided_at"
                             :href="route('bookings.invoice', booking.code)"
                             class="inline-flex items-center rounded-[10px] bg-brand-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-900"
                         >

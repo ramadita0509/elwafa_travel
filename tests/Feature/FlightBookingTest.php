@@ -7,8 +7,10 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\User;
+use App\Notifications\BookingCustomerUpdate;
 use App\Notifications\BookingReceived;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -35,9 +37,10 @@ class FlightBookingTest extends TestCase
         $this->assertDatabaseEmpty('bookings');
     }
 
-    public function test_admins_are_emailed_when_a_booking_comes_in(): void
+    public function test_a_new_booking_emails_admins_and_sends_a_payment_reminder_to_the_customer(): void
     {
         Notification::fake();
+        $this->freezeSecond();
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create();
         $ticket = FlightTicket::factory()->create();
@@ -53,6 +56,34 @@ class FlightBookingTest extends TestCase
                 && str_contains((string) $mail->render(), number_format($booking->amountDue(), 0, ',', '.'));
         });
         Notification::assertNotSentTo($customer, BookingReceived::class);
+        Notification::assertSentTo($customer, BookingCustomerUpdate::class, function (BookingCustomerUpdate $notification, array $channels): bool {
+            return $channels === ['database']
+                && $notification->title === 'Menunggu pembayaran'
+                && str_contains($notification->message, 'Silakan segera transfer');
+        });
+        Notification::assertSentOnDemand(BookingCustomerUpdate::class, function (BookingCustomerUpdate $notification, array $channels, AnonymousNotifiable $notifiable) use ($booking): bool {
+            $mail = $notification->toMail($notifiable);
+
+            return $channels === ['mail']
+                && $notifiable->routes['mail'] === 'ahmad@example.com'
+                && str_contains($mail->subject, $booking->code)
+                && str_contains($notification->message, number_format($booking->amountDue(), 0, ',', '.'))
+                && str_contains($notification->message, $booking->expires_at->format('d/m/Y H:i'))
+                && str_contains($mail->render(), 'Lihat detail pesanan');
+        });
+    }
+
+    public function test_booking_payment_reminder_uses_customer_email_when_contact_email_is_missing(): void
+    {
+        Notification::fake();
+        $customer = Customer::factory()->create(['email' => 'akun@example.com']);
+        $ticket = FlightTicket::factory()->create();
+        $payload = $this->payload();
+        $payload['contact_email'] = null;
+
+        $this->actingAs($customer)->post("/tiket-pesawat/{$ticket->slug}/pesan", $payload);
+
+        Notification::assertSentOnDemand(BookingCustomerUpdate::class, fn (BookingCustomerUpdate $notification, array $channels, AnonymousNotifiable $notifiable): bool => $channels === ['mail'] && $notifiable->routes['mail'] === $customer->email);
     }
 
     public function test_a_customer_books_seats_and_they_are_held(): void
@@ -81,14 +112,14 @@ class FlightBookingTest extends TestCase
         $this->assertSame(BookingStatus::PendingPayment, $booking->status);
         $this->assertSame(2 * 14_500_000 + 12_000_000 + 2_000_000, $booking->total_price);
         $this->assertSame([2, 1, 1], [$booking->adult_count, $booking->child_count, $booking->infant_count]);
-        $this->assertTrue($booking->expires_at->equalTo(now()->addHours(24)));
+        $this->assertTrue($booking->expires_at->equalTo(now()->addHour()));
         $this->assertCount(4, $booking->passengers);
         $this->assertSame(3, $ticket->fresh()->booked_seats);
     }
 
     public function test_the_payment_window_ends_at_the_ticket_payment_deadline(): void
     {
-        $this->freezeSecond();
+        $this->travelTo(now()->setTime(23, 30));
         $ticket = FlightTicket::factory()->create(['payment_deadline' => today()]);
 
         $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload());

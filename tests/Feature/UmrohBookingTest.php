@@ -16,6 +16,7 @@ class UmrohBookingTest extends TestCase
 
     public function test_pilgrims_are_charged_the_price_of_the_chosen_room(): void
     {
+        $this->freezeSecond();
         $package = UmrohPackage::factory()->create(['price_double' => 37_000_000]);
 
         $this->actingAs(Customer::factory()->create())->post("/paket-umroh/{$package->slug}/pesan", $this->payload('double', pilgrims: 2));
@@ -23,6 +24,7 @@ class UmrohBookingTest extends TestCase
         $booking = Booking::sole();
         $this->assertSame(RoomType::Double, $booking->room_type);
         $this->assertSame(74_000_000, $booking->total_price);
+        $this->assertTrue($booking->expires_at->equalTo(now()->addHour()));
         $this->assertSame(2, $booking->adult_count);
         $this->assertSame([PassengerType::Adult, PassengerType::Adult], $booking->passengers->pluck('type')->all());
         $this->assertSame(2, $package->fresh()->booked_seats);

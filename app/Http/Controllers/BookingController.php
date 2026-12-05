@@ -32,7 +32,7 @@ class BookingController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        $booking->load(['bookable.airline', 'passengers', 'paymentProofs' => fn ($query) => $query->latest()]);
+        $booking->load(['invoice', 'bookable.airline', 'passengers', 'paymentProofs' => fn ($query) => $query->latest()]);
 
         return Inertia::render('Bookings/Show', [
             'booking' => BookingResource::make($booking)->resolve(),
@@ -44,34 +44,22 @@ class BookingController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        return $this->renderInvoice(
-            $booking,
-            route('bookings.show', $booking),
-            route('bookings.invoice.download', $booking),
-        );
+        $booking->load(['invoice', 'bookable.airline', 'passengers']);
+
+        return $this->renderInvoice($booking);
     }
 
-    public function adminInvoice(Booking $booking): Response
+    private function renderInvoice(Booking $booking): Response
     {
-        Gate::forUser(request()->user('admin'))->authorize('view', $booking);
-
-        return $this->renderInvoice(
-            $booking,
-            route('filament.admin.resources.bookings.index'),
-            route('admin.invoices.download', $booking),
-        );
-    }
-
-    private function renderInvoice(Booking $booking, string $backUrl, string $downloadUrl): Response
-    {
-        abort_unless($booking->status === BookingStatus::Paid, 404);
-
-        $booking->load(['bookable.airline', 'passengers']);
+        $invoice = $booking->invoice;
+        abort_unless($booking->status === BookingStatus::Paid && $invoice !== null && ! $invoice->isVoided(), 404);
 
         return Inertia::render('Bookings/Invoice', [
             'booking' => BookingResource::make($booking)->resolve(),
-            'backUrl' => $backUrl,
-            'downloadUrl' => $downloadUrl,
+            'invoice' => $invoice->details(),
+            'isVoided' => false,
+            'backUrl' => route('bookings.show', $booking),
+            'downloadUrl' => route('bookings.invoice.download', $booking),
         ]);
     }
 

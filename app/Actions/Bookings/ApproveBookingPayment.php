@@ -5,6 +5,7 @@ namespace App\Actions\Bookings;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
 use App\Models\Booking;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Notifications\BookingPaidInvoice;
 use Illuminate\Support\Facades\DB;
@@ -36,13 +37,17 @@ class ApproveBookingPayment
                 ]);
 
             $paidAt = now();
+            $booking->loadMissing('bookable.airline');
 
             $booking->update([
                 'status' => BookingStatus::Paid,
                 'paid_at' => $paidAt,
                 'verified_by' => $admin->id,
-                'invoice_number' => $booking->invoice_number ?? Booking::generateInvoiceNumber($paidAt),
+                'invoice_number' => $booking->invoice_number ?? Invoice::generateInvoiceNumber($paidAt),
+                'invoice_data' => $booking->invoice_data ?? $booking->initialInvoiceData(),
             ]);
+
+            Invoice::createForBooking($booking, $booking->invoice_data);
 
             return $booking;
         });

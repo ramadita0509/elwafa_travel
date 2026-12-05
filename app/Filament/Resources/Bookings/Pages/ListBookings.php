@@ -28,14 +28,10 @@ class ListBookings extends ListRecords
 
         return [
             'all' => Tab::make('Semua'),
-            'invoices' => Tab::make('Invoice')
-                ->badge(fn (): int => Booking::where('status', BookingStatus::Paid)->count())
-                ->badgeColor('success')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', BookingStatus::Paid)),
             'waiting_verification' => $tab(BookingStatus::WaitingVerification),
             'pending_payment' => $tab(BookingStatus::PendingPayment),
             'paid' => $tab(BookingStatus::Paid),
-            'closed' => Tab::make('Batal / kedaluwarsa')
+            'closed' => Tab::make('Dibatalkan / gagal bayar')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereIn('status', [BookingStatus::Cancelled, BookingStatus::Expired])),
         ];
     }

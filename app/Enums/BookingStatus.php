@@ -23,7 +23,7 @@ enum BookingStatus: string implements HasColor, HasLabel
             self::WaitingVerification => 'Menunggu Verifikasi',
             self::Paid => 'Lunas',
             self::Cancelled => 'Dibatalkan',
-            self::Expired => 'Kedaluwarsa',
+            self::Expired => 'Gagal bayar',
         };
     }
 
