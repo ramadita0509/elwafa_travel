@@ -33,14 +33,10 @@ class FlightTicket extends Model
                 return;
             }
 
-            $airlineCode = $flightTicket->airline()->value('code');
-            $baseSlug = Str::slug("{$airlineCode}-{$flightTicket->pnr}");
-            $slug = $baseSlug;
-            $suffix = 2;
+            $slug = (string) Str::uuid();
 
             while (static::query()->where('slug', $slug)->exists()) {
-                $slug = "{$baseSlug}-{$suffix}";
-                $suffix++;
+                $slug = (string) Str::uuid();
             }
 
             $flightTicket->slug = $slug;

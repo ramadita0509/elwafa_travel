@@ -37,6 +37,26 @@ class FlightBookingTest extends TestCase
         $this->assertDatabaseEmpty('bookings');
     }
 
+    public function test_booking_uses_opaque_ticket_slugs_after_legacy_pnr_urls_are_rotated(): void
+    {
+        $customer = Customer::factory()->create();
+        $ticket = FlightTicket::factory()->create(['pnr' => 'ABC123']);
+        $legacySlug = 'sv-abc123';
+
+        $this->assertStringNotContainsString('abc123', strtolower($ticket->slug));
+
+        $ticket->forceFill(['slug' => $legacySlug])->save();
+        $migration = require database_path('migrations/2026_12_05_151332_rotate_flight_ticket_slugs_to_opaque_identifiers.php');
+        $migration->up();
+        $ticket->refresh();
+
+        $this->assertNotSame($legacySlug, $ticket->slug);
+        $this->assertStringNotContainsString('abc123', strtolower($ticket->slug));
+
+        $this->actingAs($customer)->get("/tiket-pesawat/{$legacySlug}/pesan")->assertNotFound();
+        $this->get("/tiket-pesawat/{$ticket->slug}/pesan")->assertOk();
+    }
+
     public function test_a_new_booking_emails_admins_and_sends_a_payment_reminder_to_the_customer(): void
     {
         Notification::fake();

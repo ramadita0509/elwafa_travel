@@ -228,7 +228,7 @@ class CatalogTest extends TestCase
         $this->get("/paket-umroh/{$package->id}")->assertNotFound();
     }
 
-    public function test_new_products_get_unique_slugs_when_source_values_slugify_identically(): void
+    public function test_flight_ticket_slugs_are_opaque_and_umroh_package_slugs_remain_unique(): void
     {
         $ticket = FlightTicket::factory()->create(['pnr' => 'DUP 123']);
         $duplicateTicket = FlightTicket::factory()
@@ -237,7 +237,9 @@ class CatalogTest extends TestCase
         $package = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR 01']);
         $duplicatePackage = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR-01']);
 
-        $this->assertSame("{$ticket->slug}-2", $duplicateTicket->slug);
+        $this->assertNotSame($ticket->slug, $duplicateTicket->slug);
+        $this->assertStringNotContainsString('dup-123', strtolower($ticket->slug));
+        $this->assertStringNotContainsString('dup-123', strtolower($duplicateTicket->slug));
         $this->assertSame("{$package->slug}-2", $duplicatePackage->slug);
     }
 

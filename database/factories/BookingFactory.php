@@ -56,7 +56,7 @@ class BookingFactory extends Factory
             'status' => BookingStatus::Paid,
             'paid_at' => now(),
             'expires_at' => null,
-            'invoice_number' => 'INV-'.now()->format('Ym').'-'.fake()->unique()->numerify('####'),
+            'invoice_number' => 'INV-'.now()->format('Ymd').'-'.fake()->unique()->numerify('####'),
         ])->afterCreating(function (Booking $booking): void {
             $booking->loadMissing('bookable.airline');
             Invoice::createForBooking(

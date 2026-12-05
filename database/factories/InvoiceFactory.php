@@ -18,7 +18,7 @@ class InvoiceFactory extends Factory
     public function definition(): array
     {
         return [
-            'invoice_number' => 'INV-'.now()->format('Ym').'-'.fake()->unique()->numerify('####'),
+            'invoice_number' => 'INV-'.now()->format('Ymd').'-'.fake()->unique()->numerify('####'),
             'billing_name' => fake()->name(),
             'billing_phone' => fake()->numerify('08##########'),
             'billing_email' => fake()->safeEmail(),

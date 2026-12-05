@@ -92,7 +92,7 @@ class Booking extends Model
     }
 
     /**
-     * Generate a sequential monthly invoice number such as INV-202612-0001.
+     * Generate a sequential daily invoice number such as INV-20261205-0001.
      */
     public static function generateInvoiceNumber(?CarbonInterface $date = null): string
     {

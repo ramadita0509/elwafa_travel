@@ -169,6 +169,7 @@ class BookingPaymentVerificationTest extends TestCase
     public function test_approving_payment_generates_sequential_invoice_number_and_emails_customer(): void
     {
         Notification::fake();
+        $this->travelTo('2026-12-05 12:00:00');
 
         $admin = User::factory()->admin()->create();
         $customer = Customer::factory()->create(['email' => 'jamaah@example.com']);
@@ -188,9 +189,8 @@ class BookingPaymentVerificationTest extends TestCase
         app(ApproveBookingPayment::class)->handle($first, $admin);
         app(ApproveBookingPayment::class)->handle($second, $admin);
 
-        $prefix = 'INV-'.now()->format('Ym').'-';
-        $this->assertSame("{$prefix}0001", $first->fresh()->invoice_number);
-        $this->assertSame("{$prefix}0002", $second->fresh()->invoice_number);
+        $this->assertSame('INV-20261205-0001', $first->fresh()->invoice_number);
+        $this->assertSame('INV-20261205-0002', $second->fresh()->invoice_number);
 
         Notification::assertSentTo($customer, BookingPaidInvoice::class, function (BookingPaidInvoice $notification) use ($customer, $first): bool {
             $mail = $notification->toMail($customer);
@@ -216,9 +216,10 @@ class BookingPaymentVerificationTest extends TestCase
 
     public function test_an_admin_can_create_a_standalone_invoice_with_multiple_items(): void
     {
+        $this->travelTo('2026-12-05 12:00:00');
         $this->actingAs(User::factory()->admin()->create(), 'admin');
-        $existingInvoice = Invoice::factory()->create([
-            'invoice_number' => 'INV-'.now()->format('Ym').'-0001',
+        Invoice::factory()->create([
+            'invoice_number' => 'INV-20261205-0001',
         ]);
 
         Livewire::test(CreateInvoice::class)
@@ -241,7 +242,7 @@ class BookingPaymentVerificationTest extends TestCase
         $this->assertNull($invoice->booking_id);
         $this->assertSame(3_500_000, $invoice->totalAmount());
         $this->assertCount(2, $invoice->details()['items']);
-        $this->assertNotSame($existingInvoice->invoice_number, $invoice->invoice_number);
+        $this->assertSame('INV-20261205-0002', $invoice->invoice_number);
 
         $this->actingAs(User::factory()->admin()->create(), 'admin')
             ->get(route('admin.invoices.show', ['invoice' => $invoice->invoice_number]))

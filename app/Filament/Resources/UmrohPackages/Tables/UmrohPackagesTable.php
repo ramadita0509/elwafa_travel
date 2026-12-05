@@ -4,8 +4,6 @@ namespace App\Filament\Resources\UmrohPackages\Tables;
 
 use App\Enums\TicketStatus;
 use App\Models\UmrohPackage;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -63,11 +61,6 @@ class UmrohPackagesTable
             ])
             ->recordActions([
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }

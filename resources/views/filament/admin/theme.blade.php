@@ -14,6 +14,20 @@
     .fi-ta-cell.booking-table-pinned-cell { z-index: 20; }
     .fi-ta-header-cell.booking-table-pinned-cell { z-index: 30; }
     .booking-table-pinned-code { inset-inline-start: 0; }
+    @media (min-width: 640px) {
+        .fi-ta-table:has(.booking-table-pinned-code) .fi-ta-selection-cell {
+            position: sticky;
+            inset-inline-start: 0;
+            z-index: 20;
+            box-sizing: border-box;
+            width: 3.25rem;
+            min-width: 3.25rem;
+            background-color: #FFFFFF;
+        }
+        .fi-ta-table:has(.booking-table-pinned-code) thead .fi-ta-selection-cell { z-index: 30; }
+        .dark .fi-ta-table:has(.booking-table-pinned-code) .fi-ta-selection-cell { background-color: #111827; }
+        .fi-ta-table:has(.fi-ta-selection-cell) .booking-table-pinned-code { inset-inline-start: 3.25rem; }
+    }
     .dark .booking-table-pinned-cell { background-color: #111827; }
 
     .fi-body .fi-sidebar {

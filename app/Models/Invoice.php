@@ -53,7 +53,7 @@ class Invoice extends Model
 
     public static function generateInvoiceNumber(?CarbonInterface $date = null): string
     {
-        $prefix = 'INV-'.($date ?? now())->format('Ym').'-';
+        $prefix = 'INV-'.($date ?? now())->format('Ymd').'-';
         $latest = static::query()
             ->where('invoice_number', 'like', "{$prefix}%")
             ->lockForUpdate()

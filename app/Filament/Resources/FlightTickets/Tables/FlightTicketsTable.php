@@ -5,8 +5,6 @@ namespace App\Filament\Resources\FlightTickets\Tables;
 use App\Enums\TicketStatus;
 use App\Enums\TripType;
 use App\Models\FlightTicket;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -105,11 +103,6 @@ class FlightTicketsTable
             ])
             ->recordActions([
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }
