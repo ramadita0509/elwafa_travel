@@ -7,12 +7,14 @@ import CardCarousel from '@/Components/CardCarousel.vue';
 import FlightSearchForm from '@/Components/FlightSearchForm.vue';
 import FlightTicketCard from '@/Components/FlightTicketCard.vue';
 import InputError from '@/Components/InputError.vue';
+import PopularDestinationCard from '@/Components/PopularDestinationCard.vue';
 import UmrohPackageCard from '@/Components/UmrohPackageCard.vue';
 import UmrohSearchForm from '@/Components/UmrohSearchForm.vue';
 
 const props = defineProps({
     selectedMonth: String,
     flightTickets: Object,
+    popularDestinations: Array,
     umrohPackages: Object,
     partners: Array,
     searchOptions: Object,
@@ -141,6 +143,25 @@ const tabClass = (active) => active
                 <FlightTicketCard v-for="ticket in flightTickets.data" :key="ticket.id" :ticket="ticket" />
             </div>
             <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Belum ada seat tersedia. Cek lagi nanti, ya.</p>
+        </section>
+
+        <section id="destinasi-populer" class="mx-auto max-w-[1200px] px-6 pt-[72px]">
+            <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Dari Indonesia</p>
+                    <h2 class="text-3xl font-extrabold text-brand-900">Destinasi populer</h2>
+                </div>
+                <Link :href="route('flight-tickets.index')" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
+                    Semua tiket
+                    <svg class="size-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </Link>
+            </div>
+            <CardCarousel v-if="popularDestinations.length" :items="popularDestinations" item-key="code" label="Destinasi populer">
+                <template #default="{ item }">
+                    <PopularDestinationCard :destination="item" />
+                </template>
+            </CardCarousel>
+            <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Belum ada tiket yang tersedia.</p>
         </section>
 
         <section id="paket-umroh" class="mx-auto max-w-[1200px] px-6 pt-[72px]">

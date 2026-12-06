@@ -24,10 +24,11 @@ const showingMobileMenu = ref(false);
 
 const navigation = computed(() => [
     { label: 'Beranda', href: route('home'), active: route().current('home') },
-    { label: 'Tiket Pesawat', href: route('flight-tickets.index'), active: route().current('flight-tickets.*') },
-    { label: 'Cek Booking', href: `${route('home')}#cek-booking`, active: route().current('bookings.check.*') },
-    { label: 'Profil Perusahaan', href: route('company-profile'), active: route().current('company-profile') },
+    { label: 'Group', href: route('flight-tickets.index'), active: route().current('flight-tickets.*') },
+    { label: 'Paket LA', href: `${route('home')}#cek-booking`, active: route().current('bookings.check.*') },
+    { label: 'Visa', href: `${route('home')}#cek-booking`, active: route().current('bookings.check.*') },
     { label: 'Pesanan Saya', href: route('bookings.index'), active: route().current('bookings.index') || route().current('bookings.show') },
+    { label: 'Request Ticket Group', href: `${route('home')}#cek-booking`, active: route().current('bookings.check.*') },
 ]);
 
 const logout = () => {
@@ -134,15 +135,14 @@ const logout = () => {
                 <div>
                     <p class="mb-2 text-xl font-extrabold text-white">Elwafa Tour &amp; Travel</p>
                     <p v-if="company.address" class="whitespace-pre-line">{{ company.address }}</p>
-                    <p v-if="company.ppiu_license">Izin PPIU: {{ company.ppiu_license }}</p>
                 </div>
                 <div>
                     <p class="mb-2 font-bold text-white">Layanan</p>
                     <ul>
                         <li><Link :href="route('flight-tickets.index')" class="hover:text-white">Tiket pesawat grup</Link></li>
-                        <li><Link :href="route('umroh-packages.index')" class="hover:text-white">Paket umroh</Link></li>
-                        <li><Link :href="`${route('home')}#cek-booking`" class="hover:text-white">Cek booking</Link></li>
-                        <li><Link :href="route('company-profile')" class="hover:text-white">Profil perusahaan</Link></li>
+                        <li><Link :href="route('umroh-packages.index')" class="hover:text-white">Tiket Group</Link></li>
+                        <li><Link :href="`${route('home')}#cek-booking`" class="hover:text-white">Paket  LA</Link></li>
+                        <li><Link :href="route('company-profile')" class="hover:text-white">Contact Us</Link></li>
                     </ul>
                 </div>
                 <div>

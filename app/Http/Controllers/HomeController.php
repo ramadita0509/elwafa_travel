@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Catalog\FlightSearchOptions;
+use App\Actions\Catalog\PopularDestinations;
 use App\Actions\Catalog\UmrohSearchOptions;
 use App\Http\Resources\FlightTicketResource;
 use App\Http\Resources\UmrohPackageResource;
@@ -19,8 +20,12 @@ class HomeController extends Controller
 
     public const int FEATURED_PACKAGES = 8;
 
-    public function __invoke(Request $request, FlightSearchOptions $flightSearchOptions, UmrohSearchOptions $umrohSearchOptions): Response
-    {
+    public function __invoke(
+        Request $request,
+        FlightSearchOptions $flightSearchOptions,
+        UmrohSearchOptions $umrohSearchOptions,
+        PopularDestinations $popularDestinations,
+    ): Response {
         $flightOptions = $flightSearchOptions->handle();
         $availableMonths = collect($flightOptions['months'])->pluck('value');
 
@@ -30,6 +35,7 @@ class HomeController extends Controller
 
         return Inertia::render('Home', [
             'selectedMonth' => $selectedMonth,
+            'popularDestinations' => $popularDestinations->handle(),
             'flightTickets' => FlightTicketResource::collection(
                 FlightTicket::bookable()
                     ->departingInMonth($selectedMonth)

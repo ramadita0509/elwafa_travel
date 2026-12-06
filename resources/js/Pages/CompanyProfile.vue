@@ -41,12 +41,9 @@ const commitments = [
             <div class="absolute inset-0 -z-10 bg-gradient-to-r from-brand-950/95 via-brand-950/80 to-brand-950/40" aria-hidden="true" />
             <div class="mx-auto max-w-[1200px] px-6 py-16 sm:py-24">
                 <p class="text-xs font-semibold uppercase tracking-widest text-gold-300">Profil perusahaan</p>
-                <h1 class="mt-2 max-w-2xl text-4xl font-extrabold leading-tight text-white sm:text-5xl">Elwafa Tour &amp; Travel</h1>
+                <h1 class="mt-2 max-w-2xl text-4xl font-extrabold leading-tight text-white sm:text-5xl">Elwafa Tour</h1>
                 <p class="mt-4 max-w-2xl text-lg leading-relaxed text-brand-100">
-                    Biro perjalanan yang melayani tiket pesawat grup dan paket umroh, dengan proses pemesanan yang mudah dan pembayaran melalui transfer bank.
-                </p>
-                <p v-if="company.ppiu_license" class="mt-6 inline-flex rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold text-white ring-1 ring-white/25 backdrop-blur">
-                    Izin PPIU: {{ company.ppiu_license }}
+                    Biro perjalanan yang melayani tiket pesawat, dengan proses pemesanan yang mudah dan pembayaran melalui transfer bank.
                 </p>
             </div>
         </section>
@@ -59,7 +56,7 @@ const commitments = [
                 </div>
                 <div class="space-y-4 leading-relaxed text-ink-700">
                     <p>
-                        Elwafa Tour &amp; Travel hadir untuk membantu jamaah dan pelanggan merencanakan perjalanan dengan tenang: mulai dari memilih jadwal, memesan seat, hingga berangkat ke Tanah Suci.
+                        Elwafa Tour hadir untuk membantu jamaah dan pelanggan merencanakan perjalanan dengan tenang: mulai dari memilih jadwal, memesan seat, hingga berangkat ke Tanah Suci.
                     </p>
                     <p>
                         Semua jadwal tiket dan paket umroh dapat dilihat langsung di website beserta sisa seat, harga, dan fasilitasnya. Setelah pembayaran diverifikasi, tim kami menghubungi Anda melalui WhatsApp untuk kelengkapan dokumen perjalanan.

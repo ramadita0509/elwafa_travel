@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Airline;
+use App\Models\Airport;
 use App\Models\FlightTicket;
 use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,26 @@ class CatalogTest extends TestCase
             ->where('flightTickets.data.0.id', $bookable->id)
             ->has('umrohPackages.data', 1)
             ->where('umrohPackages.data.0.id', $package->id));
+    }
+
+    public function test_the_home_page_lists_popular_destinations_from_bookable_tickets(): void
+    {
+        Airport::factory()->create(['code' => 'JED', 'city' => 'Jeddah', 'photo_path' => 'airports/jeddah.jpg']);
+        Airport::factory()->create(['code' => 'MED', 'city' => 'Madinah']);
+        FlightTicket::factory()->count(2)->sequence(['price_adult' => 15_000_000], ['price_adult' => 11_200_000])
+            ->create(['destination_code' => 'JED']);
+        FlightTicket::factory()->create(['destination_code' => 'MED', 'price_adult' => 9_000_000]);
+        FlightTicket::factory()->inactive()->create(['destination_code' => 'KUL']);
+
+        $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('popularDestinations', 2)
+            ->where('popularDestinations.0.code', 'JED')
+            ->where('popularDestinations.0.city', 'Jeddah')
+            ->where('popularDestinations.0.ticket_count', 2)
+            ->where('popularDestinations.0.starting_price', 11_200_000)
+            ->where('popularDestinations.0.photo_url', Storage::disk('public')->url('airports/jeddah.jpg'))
+            ->where('popularDestinations.1.code', 'MED')
+            ->where('popularDestinations.1.photo_url', null));
     }
 
     public function test_the_home_page_lists_every_airline_as_a_partner(): void

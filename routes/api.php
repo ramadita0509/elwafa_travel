@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\DestinationController;
 use App\Http\Controllers\Api\V1\FlightTicketController;
 use App\Http\Controllers\Api\V1\PhotoCreditController;
 use App\Http\Controllers\Api\V1\UmrohPackageController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function () {
@@ -49,6 +50,10 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::post('/bookings/{booking:code}/payment-proofs', [BookingController::class, 'storePaymentProof'])
                 ->middleware('throttle:payment-proofs')
                 ->name('bookings.payment-proofs.store');
+        });
+
+        Route::middleware('auth:sanctum')->group(function () {
+        Route::put('/profile', [ProfileController::class, 'update']);
         });
     });
 });
