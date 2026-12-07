@@ -16,7 +16,6 @@ use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\Invoice;
 use App\Models\PaymentProof;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use App\Notifications\BookingCustomerUpdate;
 use App\Notifications\BookingPaidInvoice;
@@ -437,14 +436,14 @@ class BookingPaymentVerificationTest extends TestCase
             ->assertActionDoesNotExist('voidInvoice');
     }
 
-    public function test_the_admin_can_search_bookings_by_flight_or_package_pnr(): void
+    public function test_the_admin_can_search_bookings_by_flight_pnr(): void
     {
         $this->actingAs(User::factory()->admin()->create(), 'admin');
         $flightBooking = Booking::factory()
             ->for(FlightTicket::factory()->create(['pnr' => 'FLIGHT7']), 'bookable')
             ->create();
         $packageBooking = Booking::factory()
-            ->for(UmrohPackage::factory()->create(['pnr' => 'PACKAGE8']), 'bookable')
+            ->for(FlightTicket::factory()->create(['pnr' => 'PACKAGE8']), 'bookable')
             ->create();
 
         $table = Livewire::test(ListBookings::class)

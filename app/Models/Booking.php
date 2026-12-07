@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Enums\BookingStatus;
 use App\Enums\PaymentProofStatus;
-use App\Enums\RoomType;
+use App\Http\Resources\FlightTicketResource;
 use Carbon\CarbonInterface;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -38,7 +38,6 @@ class Booking extends Model
         'adult_count',
         'child_count',
         'infant_count',
-        'room_type',
         'total_price',
         'unique_code',
         'status',
@@ -55,7 +54,6 @@ class Booking extends Model
     {
         return [
             'status' => BookingStatus::class,
-            'room_type' => RoomType::class,
             'expires_at' => 'datetime',
             'paid_at' => 'datetime',
             'invoice_data' => 'array',
@@ -137,13 +135,23 @@ class Booking extends Model
     }
 
     /**
-     * A short human name for what was booked, e.g. "Saudia CGK → JED" or the package name.
+     * Eager loads for the booked product: flight tickets need their airline, catalog products nothing more.
+     *
+     * @return array<string, \Closure(MorphTo): MorphTo>
+     */
+    public static function productRelations(string $path = 'bookable'): array
+    {
+        return [$path => fn (MorphTo $morphTo): MorphTo => $morphTo->morphWith([FlightTicket::class => ['airline', 'originAirport', 'destinationAirport']])];
+    }
+
+    /**
+     * A short human name for what was booked, e.g. "Saudia CGK → JED".
      */
     public function productLabel(): string
     {
         return match (true) {
-            $this->bookable instanceof FlightTicket => "{$this->bookable->airline->name} {$this->bookable->routeLabel()}",
-            $this->bookable instanceof UmrohPackage => $this->bookable->name,
+            $this->bookable instanceof FlightTicket => ($this->bookable->isGroupTicket() ? 'Tiket Group · ' : '')."{$this->bookable->airline->name} {$this->bookable->routeLabel()}",
+            $this->bookable instanceof CatalogProduct => "{$this->bookable->type->getLabel()} · {$this->bookable->title}",
             default => '(produk dihapus)',
         };
     }
@@ -172,13 +180,18 @@ class Booking extends Model
                 'return_flight_number' => $product->return_flight_number,
                 'return_departure_time' => $product->return_departure_time === null ? null : substr($product->return_departure_time, 0, 5),
                 'return_arrival_time' => $product->return_arrival_time === null ? null : substr($product->return_arrival_time, 0, 5),
+                'sold_out' => $product->availableSeats() === 0,
+                'ticket' => (new FlightTicketResource($product))->resolve(),
             ],
-            $product instanceof UmrohPackage => [
-                'type' => 'umroh_package',
+            $product instanceof CatalogProduct => [
+                'type' => 'catalog_product',
+                'catalog_type' => $product->type->value,
                 'id' => $product->id,
-                'title' => $product->name,
-                'subtitle' => "{$product->duration_days} hari · {$product->airline->name}",
-                'departure_date' => $product->departure_date->toDateString(),
+                'slug' => $product->slug,
+                'title' => $product->title,
+                'subtitle' => $product->type->getLabel().($product->subtitle ? " · {$product->subtitle}" : ''),
+                'departure_date' => null,
+                'sold_out' => ! $product->is_active,
             ],
             default => null,
         };

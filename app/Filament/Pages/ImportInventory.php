@@ -150,7 +150,7 @@ class ImportInventory extends Page implements HasTable
             ->records(fn (): array => $this->previewRows)
             ->paginated(false)
             ->emptyStateHeading('File tidak berisi baris data')
-            ->emptyStateDescription('Baris contoh (kode diawali CONTOH) dan baris kosong tidak ikut dibaca.')
+            ->emptyStateDescription('Baris contoh (PNR atau nama diawali CONTOH) dan baris kosong tidak ikut dibaca.')
             ->columns([
                 TextColumn::make('row')->label('Baris')->color('gray'),
                 TextColumn::make('action')
@@ -159,7 +159,7 @@ class ImportInventory extends Page implements HasTable
                     ->formatStateUsing(fn (string $state): string => self::ACTION_LABELS[$state][0])
                     ->color(fn (string $state): string => self::ACTION_LABELS[$state][1]),
                 TextColumn::make('sheet')->label('Sheet'),
-                TextColumn::make('key')->label('PNR / Kode')->weight('bold'),
+                TextColumn::make('key')->label('PNR / Nama')->weight('bold'),
                 TextColumn::make('detail')->label('Detail')->wrap(),
                 TextColumn::make('note')
                     ->label('Keterangan')
@@ -267,15 +267,10 @@ class ImportInventory extends Page implements HasTable
      */
     private function toPreviewRows(array $analysis): array
     {
-        $sheetNames = [
-            InventorySpreadsheetImporter::FLIGHT_TICKETS => 'Tiket Pesawat',
-            InventorySpreadsheetImporter::UMROH_PACKAGES => 'Paket Umroh',
-        ];
-
         return collect($analysis)
             ->flatMap(fn (array $rows, string $sheet) => collect($rows)->mapWithKeys(fn (array $row): array => [
                 "{$sheet}-{$row['row']}" => [
-                    'sheet' => $sheetNames[$sheet],
+                    'sheet' => InventorySpreadsheetImporter::SHEET_NAMES[$sheet],
                     'row' => $row['row'],
                     'action' => $row['action'],
                     'key' => $row['key'],

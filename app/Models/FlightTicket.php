@@ -74,6 +74,8 @@ class FlightTicket extends Model
         'price_infant',
         'payment_deadline',
         'status',
+        'group_region',
+        'min_pax',
         'notes',
         'import_id',
     ];
@@ -91,6 +93,7 @@ class FlightTicket extends Model
             'return_date' => 'date',
             'payment_deadline' => 'date',
             'total_seats' => 'integer',
+            'min_pax' => 'integer',
             'booked_seats' => 'integer',
             'price_adult' => 'integer',
             'price_child' => 'integer',
@@ -143,13 +146,23 @@ class FlightTicket extends Model
      *
      * @param  array{origin?: string|null, destination?: string|null, month?: string|null, date_from?: string|null, date_to?: string|null, date?: string|null, airline?: string|null, airlines?: list<string>|null, trip_type?: string|null, stops?: list<string>|null, max_price?: int|string|null, passengers?: int|string|null}  $filters
      */
+    public function isGroupTicket(): bool
+    {
+        return $this->group_region !== null;
+    }
+
     #[Scope]
     protected function matchingSearch(Builder $query, array $filters): Builder
     {
         $airlines = collect($filters['airlines'] ?? [])->push($filters['airline'] ?? null)->filter()->map(fn (string $code): string => strtoupper($code));
         $stops = collect($filters['stops'] ?? [])->unique();
 
+        $isGroupSearch = (bool) ($filters['group'] ?? false);
+
         return $query
+            ->when($isGroupSearch, fn (Builder $query) => $query->whereNotNull('group_region'), fn (Builder $query) => $query->whereNull('group_region'))
+            ->when($isGroupSearch && ($filters['region'] ?? null), fn (Builder $query) => $query->where('group_region', $filters['region']))
+            ->when($isGroupSearch && ($filters['passengers'] ?? null), fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('min_pax')->orWhere('min_pax', '<=', (int) $filters['passengers'])))
             ->when($filters['origin'] ?? null, fn (Builder $query, string $origin) => $query->where('origin_code', strtoupper($origin)))
             ->when($filters['destination'] ?? null, fn (Builder $query, string $destination) => $query->where('destination_code', strtoupper($destination)))
             ->when($airlines->isNotEmpty(), fn (Builder $query) => $query->whereHas('airline', fn (Builder $query) => $query->whereIn('code', $airlines->all())))
@@ -165,11 +178,13 @@ class FlightTicket extends Model
     }
 
     /**
-     * Order catalog results: cheapest first, earliest departure first, or most seats left first.
+     * Order catalog results, sold out last: cheapest first, earliest departure first, or most seats left first.
      */
     #[Scope]
     protected function sortedForCatalog(Builder $query, ?string $sort): Builder
     {
+        $query->orderByRaw('case when '.self::HAS_SEATS_FOR_MINIMUM_GROUP.' then 0 else 1 end');
+
         return match ($sort) {
             'earliest' => $query->orderBy('departure_date')->orderBy('departure_time'),
             'seats' => $query->orderByRaw('total_seats - booked_seats desc')->orderBy('departure_date'),

@@ -5,7 +5,9 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import ContactFields from '@/Components/ContactFields.vue';
 import CountStepper from '@/Components/CountStepper.vue';
 import InputError from '@/Components/InputError.vue';
+import FlightItinerary from '@/Components/FlightItinerary.vue';
 import PassengerFields from '@/Components/PassengerFields.vue';
+import TicketKindBadge from '@/Components/TicketKindBadge.vue';
 import { formatDateShort, formatRupiah } from '@/format';
 
 const props = defineProps({
@@ -26,13 +28,13 @@ const blankPassenger = (type) => ({
     passport_expiry: '',
 });
 
-const counts = reactive({ adult: 1, child: 0, infant: 0 });
+const counts = reactive({ adult: Math.min(props.ticket.min_pax ?? 1, props.ticket.available_seats), child: 0, infant: 0 });
 const infantsAvailable = props.ticket.prices.infant !== null;
 
 const form = useForm({
     ...props.contact,
     notes: '',
-    passengers: [blankPassenger('adult')],
+    passengers: Array.from({ length: counts.adult }, () => blankPassenger('adult')),
 });
 
 watch(counts, () => {
@@ -45,16 +47,11 @@ watch(counts, () => {
 
 const seatCount = computed(() => counts.adult + counts.child);
 const tooManySeats = computed(() => seatCount.value > props.ticket.available_seats);
+const belowMinPax = computed(() => Boolean(props.ticket.min_pax) && counts.adult + counts.child + counts.infant < props.ticket.min_pax);
 
 const total = computed(() => counts.adult * props.ticket.prices.adult
     + counts.child * props.ticket.prices.child
     + counts.infant * (props.ticket.prices.infant ?? 0));
-
-const headingFor = (passenger, index) => {
-    const sameTypeBefore = form.passengers.slice(0, index).filter((p) => p.type === passenger.type).length;
-
-    return `${typeLabels[passenger.type]} ${sameTypeBefore + 1}`;
-};
 
 const submit = () => {
     form.post(route('flight-bookings.store', props.ticket.slug), { preserveScroll: true });
@@ -65,10 +62,28 @@ const submit = () => {
     <AppLayout title="Pesan Tiket">
         <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
             <Link :href="route('flight-tickets.show', ticket.slug)" class="text-sm font-semibold text-brand-700 hover:text-brand-900">← Kembali ke detail tiket</Link>
-            <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-ink-900">Pesan tiket {{ ticket.origin.code }} → {{ ticket.destination.code }}</h1>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                <h1 class="text-2xl font-extrabold tracking-tight text-ink-900">
+                    Pesan {{ ticket.group_region ? 'Tiket Group' : 'tiket pesawat' }} {{ ticket.origin.code }} → {{ ticket.destination.code }}
+                </h1>
+                <TicketKindBadge :ticket="ticket" />
+            </div>
+            <div v-if="ticket.group_region" class="mt-4 rounded-2xl bg-gold-50 p-4 text-sm text-ink-700 ring-1 ring-gold-200">
+                <p class="font-bold text-ink-900">Anda memesan Tiket Group {{ ticket.group_region_name }}</p>
+                <p class="mt-1">Harga khusus rombongan, minimal <strong>{{ ticket.min_pax }} pax</strong> dalam satu booking. Berlaku ketentuan grup: deposit 30% non-refundable, pelunasan 31 hari sebelum berangkat, tiket FIX DATE/NONREFUND.</p>
+            </div>
+            <div v-else class="mt-4 rounded-2xl bg-brand-50 p-4 text-sm text-ink-700 ring-1 ring-brand-100">
+                <p class="font-bold text-ink-900">Tiket pesawat reguler</p>
+                <p class="mt-1">Bisa dipesan mulai 1 penumpang. Butuh harga rombongan? Lihat menu <Link :href="route('catalog.group')" class="font-semibold text-brand-700 underline">Tiket Group</Link>.</p>
+            </div>
 
             <form class="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]" @submit.prevent="submit">
                 <div class="space-y-6">
+                    <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
+                        <h2 class="font-bold text-ink-900">Detail penerbangan</h2>
+                        <FlightItinerary :ticket="ticket" class="mt-3" />
+                    </section>
+
                     <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
                         <h2 class="font-bold text-ink-900">Jumlah penumpang</h2>
                         <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -77,21 +92,23 @@ const submit = () => {
                             <CountStepper v-if="infantsAvailable" v-model="counts.infant" label="Bayi" note="< 2 tahun" :max="counts.adult" />
                         </div>
                         <p v-if="!infantsAvailable" class="mt-3 text-xs text-ink-500">Untuk penumpang bayi, silakan hubungi admin kami.</p>
+                        <p v-if="belowMinPax" class="mt-3 text-sm font-semibold text-red-600">Tiket group ini minimal {{ ticket.min_pax }} pax.</p>
                         <p v-if="tooManySeats" class="mt-3 text-sm font-semibold text-red-600">Sisa seat hanya {{ ticket.available_seats }}.</p>
                         <InputError :message="form.errors.passengers" class="mt-3" />
                     </section>
 
                     <section class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200">
-                        <h2 class="font-bold text-ink-900">Data penumpang</h2>
-                        <div class="mt-4 space-y-4">
+                        <h2 class="font-bold text-ink-900">Data perwakilan jamaah</h2>
+                        <p class="mt-1 text-sm text-ink-500">
+                            Cukup isi data 1 orang perwakilan untuk {{ form.passengers.length }} jamaah. Data jamaah lainnya dilengkapi bersama admin setelah booking.
+                        </p>
+                        <div class="mt-4">
                             <PassengerFields
-                                v-for="(passenger, index) in form.passengers"
-                                :key="`${passenger.type}-${index}`"
-                                :passenger="passenger"
-                                :index="index"
-                                :heading="headingFor(passenger, index)"
+                                :passenger="form.passengers[0]"
+                                :index="0"
+                                heading="Perwakilan (Dewasa)"
                                 :errors="form.errors"
-                                :require-birth-date="passenger.type !== 'adult'"
+                                :require-birth-date="false"
                             />
                         </div>
                     </section>
@@ -107,6 +124,7 @@ const submit = () => {
 
                 <aside class="h-fit rounded-3xl bg-white p-6 shadow-sm ring-1 ring-ink-200 lg:sticky lg:top-24">
                     <p class="text-sm font-semibold text-ink-500">Ringkasan</p>
+                    <TicketKindBadge :ticket="ticket" class="mt-2" />
                     <p class="mt-2 font-bold text-ink-900">{{ ticket.airline.name }} · {{ ticket.departure_flight_number }}</p>
                     <p class="text-sm text-ink-500">{{ formatDateShort(ticket.departure_date) }} · {{ ticket.trip_type.label }}</p>
 
@@ -124,7 +142,7 @@ const submit = () => {
                     <button
                         type="submit"
                         class="mt-5 w-full rounded-2xl bg-brand-700 py-3 font-bold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-50"
-                        :disabled="form.processing || tooManySeats"
+                        :disabled="form.processing || tooManySeats || belowMinPax"
                     >
                         {{ form.processing ? 'Memproses…' : 'Buat Booking' }}
                     </button>

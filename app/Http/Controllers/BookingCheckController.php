@@ -38,7 +38,7 @@ class BookingCheckController extends Controller
 
         abort_unless(in_array($booking->id, $request->session()->get(self::SESSION_KEY, []), true), 404);
 
-        $booking->load('bookable.airline');
+        $booking->load(Booking::productRelations());
 
         return Inertia::render('Bookings/Check', [
             'booking' => [
@@ -46,7 +46,7 @@ class BookingCheckController extends Controller
                 'status' => ['value' => $booking->status->value, 'label' => $booking->status->getLabel()],
                 'product' => $booking->bookable === null ? null : [
                     'title' => $booking->productLabel(),
-                    'departure_date' => $booking->bookable->departure_date->toDateString(),
+                    'departure_date' => $booking->bookable->departure_date?->toDateString(),
                 ],
                 'passenger_count' => $booking->adult_count + $booking->child_count + $booking->infant_count,
                 'amount_due' => $booking->amountDue(),

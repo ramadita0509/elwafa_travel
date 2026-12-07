@@ -17,7 +17,7 @@ class FlightTicketController extends Controller
     {
         $filters = $request->filters();
 
-        $tickets = FlightTicket::bookable()
+        $tickets = FlightTicket::searchable()
             ->matchingSearch($filters)
             ->with(['airline', 'originAirport', 'destinationAirport'])
             ->sortedForCatalog($filters['sort'] ?? null)

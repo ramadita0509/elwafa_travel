@@ -36,7 +36,7 @@ class FlightBookingController extends Controller
             $request->user(),
             $flightTicket,
             $request->contact(),
-            $request->validated('passengers'),
+            $request->passengers(),
         );
 
         return to_route('bookings.show', $booking)->with('success', 'Booking berhasil dibuat. Silakan transfer sesuai nominal di bawah.');

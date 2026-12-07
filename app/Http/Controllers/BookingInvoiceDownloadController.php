@@ -16,7 +16,7 @@ class BookingInvoiceDownloadController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        $booking->load(['invoice', 'bookable.airline', 'passengers']);
+        $booking->load(['invoice', ...Booking::productRelations(), 'passengers']);
         $invoice = $booking->invoice;
         abort_unless($booking->status === BookingStatus::Paid && $invoice !== null && ! $invoice->isVoided(), 404);
 
@@ -30,7 +30,7 @@ class BookingInvoiceDownloadController extends Controller
     public function admin(Invoice $invoice): Response
     {
         $invoice->load([
-            'booking.bookable.airline',
+            ...Booking::productRelations('booking.bookable'),
             'booking.passengers',
             'booking.paymentProofs' => fn ($query) => $query
                 ->where('status', PaymentProofStatus::Approved)

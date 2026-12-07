@@ -6,7 +6,6 @@ use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -59,19 +58,6 @@ class ApiBookingTest extends TestCase
             ->assertJsonPath('data.passengers.0.full_name', 'Tuan Ahmad Fauzi');
         $this->assertTrue($booking->customer->is($customer));
         $this->assertSame(1, $ticket->fresh()->booked_seats);
-    }
-
-    public function test_umroh_booking_validation_errors_are_returned_as_json(): void
-    {
-        Sanctum::actingAs(Customer::factory()->create());
-        $package = UmrohPackage::factory()->create();
-
-        $response = $this->postJson("/api/v1/umroh-packages/{$package->id}/bookings", ['contact_name' => 'Siti']);
-
-        $response->assertUnprocessable()->assertJsonValidationErrors([
-            'room_type' => 'Tipe kamar wajib diisi.',
-            'passengers' => 'Jamaah wajib diisi.',
-        ]);
     }
 
     public function test_a_customer_lists_only_their_own_bookings(): void

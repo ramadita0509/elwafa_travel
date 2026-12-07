@@ -25,6 +25,62 @@ class SpreadsheetValueParser
         return $text === '' ? null : $text;
     }
 
+    /**
+     * Read free text that may span several lines, keeping the line breaks.
+     */
+    public function paragraph(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $lines = array_map(fn (string $line): string => trim(preg_replace('/[^\S\n]+/u', ' ', $line)), preg_split('/\r\n|\r|\n/', (string) $value));
+        $text = trim(preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)));
+
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * Read a list written as "item; item; item" (a new line also separates items).
+     *
+     * @return list<string>|null
+     */
+    public function list(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $items = array_values(array_filter(
+            array_map(fn (string $item): ?string => $this->text($item), preg_split('/[;\r\n]+/', (string) $value)),
+            fn (?string $item): bool => $item !== null,
+        ));
+
+        return $items === [] ? null : $items;
+    }
+
+    /**
+     * Read Ya / Tidak (also Y / T, Yes / No, 1 / 0).
+     */
+    public function boolean(mixed $value): ?bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        $text = $this->text($value);
+
+        if ($text === null) {
+            return null;
+        }
+
+        return match (mb_strtolower($text)) {
+            'ya', 'y', 'yes', '1', 'true' => true,
+            'tidak', 't', 'no', 'n', '0', 'false' => false,
+            default => throw new InvalidSpreadsheetValue("\"{$text}\" tidak dikenal, isi Ya atau Tidak"),
+        };
+    }
+
     public function upper(mixed $value): ?string
     {
         $text = $this->text($value);

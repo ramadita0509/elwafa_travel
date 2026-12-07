@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import FlightResultRow from '@/Components/FlightResultRow.vue';
 import FlightSearchForm from '@/Components/FlightSearchForm.vue';
@@ -12,7 +12,13 @@ const props = defineProps({
     filters: Object,
     searchOptions: Object,
     facets: Object,
+    group: { type: Object, default: null },
 });
+
+const listUrl = computed(() => props.group
+    ? route('catalog.group', props.group.region ? { slug: props.group.region } : {})
+    : route('flight-tickets.index'));
+const regionUrl = (slug) => route('catalog.group', slug ? { slug } : {});
 
 const BASE_FILTERS = ['origin', 'destination', 'month', 'date_from', 'date_to', 'passengers'];
 const STOPS = [
@@ -64,11 +70,11 @@ const apply = (changes) => {
             .filter(([, value]) => value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)),
     );
 
-    router.get(route('flight-tickets.index'), query, { preserveScroll: true, preserveState: true, only: ['tickets', 'filters', 'facets'] });
+    router.get(listUrl.value, query, { preserveScroll: true, preserveState: true, only: ['tickets', 'filters', 'facets'] });
 };
 
 const resetFilters = () => {
-    router.get(route('flight-tickets.index'), Object.fromEntries(BASE_FILTERS.filter((key) => props.filters[key]).map((key) => [key, props.filters[key]])), { preserveScroll: true });
+    router.get(listUrl.value, Object.fromEntries(BASE_FILTERS.filter((key) => props.filters[key]).map((key) => [key, props.filters[key]])), { preserveScroll: true });
 };
 
 /**
@@ -113,15 +119,16 @@ const stripLabel = (date) => formatDate(date, { weekday: 'short', day: 'numeric'
 </script>
 
 <template>
-    <AppLayout title="Tiket Pesawat Grup">
+    <AppLayout :title="group ? group.title : 'Tiket Pesawat Grup'">
         <section class="bg-brand-950 text-white">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 sm:px-6 lg:px-8">
+                <p v-if="group" class="w-full text-xs font-bold uppercase tracking-[0.2em] text-gold-300">{{ group.title }}</p>
                 <h1 class="flex flex-wrap items-center gap-3 text-xl font-extrabold sm:text-2xl">
                     <span>{{ originLabel }}</span>
                     <svg class="size-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     <span>{{ destinationLabel }}</span>
                 </h1>
-                <p class="text-sm text-brand-200">{{ periodLabel }} · {{ filters.passengers ?? 1 }} penumpang · {{ tripTypeLabel }}</p>
+                <p class="text-sm text-brand-200">{{ periodLabel }} · {{ filters.passengers ?? (group ? 'Semua' : 1) }} {{ group ? 'pax' : 'penumpang' }} · {{ tripTypeLabel }}</p>
                 <button type="button" class="ms-auto rounded-[10px] border border-white/40 px-4 py-2 text-sm font-bold hover:bg-white/10" :aria-expanded="editingSearch" @click="editingSearch = !editingSearch">
                     {{ editingSearch ? 'Tutup' : 'Ubah pencarian' }}
                 </button>
@@ -130,9 +137,23 @@ const stripLabel = (date) => formatDate(date, { weekday: 'short', day: 'numeric'
 
         <section v-if="editingSearch" class="border-b border-ink-200 bg-white">
             <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-                <FlightSearchForm :options="searchOptions" :filters="filters" />
+                <FlightSearchForm :options="searchOptions" :filters="filters" :search-url="listUrl" :group="!!group" />
             </div>
         </section>
+
+        <nav v-if="group" class="border-b border-ink-200 bg-white" aria-label="Wilayah tiket group">
+            <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
+                <span class="me-1 text-sm font-semibold text-ink-500">Wilayah:</span>
+                <Link
+                    v-for="option in [{ slug: null, name: 'Semua' }, ...group.regions]"
+                    :key="option.slug ?? 'all'"
+                    :href="regionUrl(option.slug)"
+                    :data="Object.fromEntries(Object.entries(filters).filter(([key, value]) => ['origin', 'date_from', 'date_to', 'passengers'].includes(key) && value))"
+                    class="rounded-full px-4 py-1.5 text-sm font-semibold ring-1 transition"
+                    :class="group.region === option.slug ? 'bg-brand-700 text-white ring-brand-700' : 'text-ink-700 ring-ink-200 hover:ring-brand-300'"
+                >{{ option.name }}</Link>
+            </div>
+        </nav>
 
         <nav v-if="facets.dates.length" class="border-b border-ink-200 bg-white" aria-label="Tanggal keberangkatan">
             <div class="mx-auto flex max-w-7xl overflow-x-auto px-4 sm:px-6 lg:px-8">

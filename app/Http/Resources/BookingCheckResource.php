@@ -23,7 +23,6 @@ class BookingCheckResource extends JsonResource
             'status' => ['value' => $this->status->value, 'label' => $this->status->getLabel()],
             'product' => $this->productSummary(),
             'passenger_count' => $this->adult_count + $this->child_count + $this->infant_count,
-            'room_type' => $this->room_type?->getLabel(),
             'amount_due' => $this->amountDue(),
             'expires_at' => $this->expires_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),

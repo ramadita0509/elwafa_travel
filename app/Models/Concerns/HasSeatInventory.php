@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
- * Shared seat stock behaviour for products sold by seat (flight tickets and umroh packages).
+ * Shared seat stock behaviour for products sold by seat.
  *
  * @property int $total_seats
  * @property int $booked_seats
@@ -17,6 +17,11 @@ use Illuminate\Support\Carbon;
  */
 trait HasSeatInventory
 {
+    /**
+     * SQL condition: enough seats left for at least one person, or for the minimum group size.
+     */
+    public const string HAS_SEATS_FOR_MINIMUM_GROUP = 'total_seats - booked_seats >= coalesce(min_pax, 1)';
+
     public function availableSeats(): int
     {
         return max(0, $this->total_seats - $this->booked_seats);
@@ -29,7 +34,7 @@ trait HasSeatInventory
     {
         return $this->status === TicketStatus::Active
             && ! $this->departure_date->isBefore(today())
-            && $this->availableSeats() > 0;
+            && ! $this->isSoldOut();
     }
 
     /**
@@ -41,7 +46,26 @@ trait HasSeatInventory
         return $query
             ->where('status', TicketStatus::Active)
             ->whereDate('departure_date', '>=', today())
-            ->whereColumn('booked_seats', '<', 'total_seats');
+            ->whereRaw(self::HAS_SEATS_FOR_MINIMUM_GROUP);
+    }
+
+    /**
+     * Products shown in search results: active and departing today or later, sold out ones included.
+     */
+    #[Scope]
+    protected function searchable(Builder $query): Builder
+    {
+        return $query
+            ->where('status', TicketStatus::Active)
+            ->whereDate('departure_date', '>=', today());
+    }
+
+    /**
+     * No seats left, or fewer seats left than the smallest group allowed to book.
+     */
+    public function isSoldOut(): bool
+    {
+        return $this->availableSeats() < max(1, (int) $this->min_pax);
     }
 
     /**
@@ -80,6 +104,8 @@ trait HasSeatInventory
             return $query;
         }
 
-        return $query->whereRaw('total_seats - booked_seats >= ?', [(int) $seats]);
+        return $query->where(fn (Builder $query) => $query
+            ->whereRaw('total_seats - booked_seats >= ?', [(int) $seats])
+            ->orWhereRaw('not ('.self::HAS_SEATS_FOR_MINIMUM_GROUP.')'));
     }
 }

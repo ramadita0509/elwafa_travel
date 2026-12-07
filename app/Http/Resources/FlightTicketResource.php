@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Actions\Catalog\CatalogListing;
 use App\Enums\PassengerType;
 use App\Models\FlightTicket;
 use Illuminate\Http\Request;
@@ -36,6 +37,10 @@ class FlightTicketResource extends JsonResource
             'cabin_class' => $this->cabin_class->getLabel(),
             'baggage_kg' => $this->baggage_kg,
             'available_seats' => $this->availableSeats(),
+            'sold_out' => $this->isSoldOut(),
+            'group_region' => $this->group_region,
+            'group_region_name' => $this->group_region === null ? null : (CatalogListing::REGIONS['group'][$this->group_region] ?? $this->group_region),
+            'min_pax' => $this->min_pax,
             'is_bookable' => $this->isBookable(),
             'prices' => [
                 PassengerType::Adult->value => $this->priceFor(PassengerType::Adult),

@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AirlineLogo from '@/Components/AirlineLogo.vue';
+import SoldOutStamp from '@/Components/SoldOutStamp.vue';
+import TicketKindBadge from '@/Components/TicketKindBadge.vue';
 import { formatDate, formatRupiah } from '@/format';
 
 const props = defineProps({
@@ -14,13 +16,17 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
 </script>
 
 <template>
-    <article class="grid gap-4 rounded-2xl border border-ink-200 bg-white p-5 transition hover:shadow-[0_10px_30px_rgba(7,31,74,0.10)] md:grid-cols-[minmax(0,14.5rem)_minmax(0,1fr)_auto] md:items-center md:gap-6">
+    <article
+        class="relative grid gap-4 overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 transition md:grid-cols-[minmax(0,14.5rem)_minmax(0,1fr)_auto] md:items-center md:gap-6"
+        :class="[ticket.sold_out ? 'bg-ink-50' : 'hover:shadow-[0_10px_30px_rgba(7,31,74,0.10)]', { 'border-l-4 border-l-gold-500': ticket.group_region }]"
+    >
+        <SoldOutStamp v-if="ticket.sold_out" />
         <div class="flex min-w-0 items-center gap-3">
             <AirlineLogo :airline="ticket.airline" class="h-11 w-16 shrink-0" />
             <div class="min-w-0">
                 <Link :href="route('flight-tickets.show', ticket.slug)" class="block truncate text-[15px] font-bold text-ink-900 hover:text-brand-700">{{ ticket.airline.name }}</Link>
                 <p class="truncate text-xs text-ink-500">{{ flightNumbers }} · {{ ticket.cabin_class }}</p>
-                <p class="truncate text-xs text-ink-500">PNR grup terkonfirmasi</p>
+                <TicketKindBadge :ticket="ticket" class="mt-1" />
             </div>
         </div>
 
@@ -50,12 +56,13 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
         <div class="flex items-center justify-between gap-3 border-t border-dashed border-ink-200 pt-4 md:flex-col md:items-end md:border-0 md:pt-0">
             <span
                 class="order-first whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold md:order-none"
-                :class="lowSeats ? 'bg-gold-100 text-gold-800' : 'bg-brand-100 text-brand-900'"
+                :class="ticket.sold_out ? 'bg-red-100 text-red-700' : lowSeats ? 'bg-gold-100 text-gold-800' : 'bg-brand-100 text-brand-900'"
             >
-                Sisa {{ ticket.available_seats }} seat
+                {{ ticket.sold_out ? 'Seat habis' : `Sisa ${ticket.available_seats} seat` }}
             </span>
             <p class="whitespace-nowrap text-xl font-extrabold text-brand-900">{{ formatRupiah(ticket.prices.adult) }}<span class="text-xs font-medium text-ink-500">/orang</span></p>
-            <Link :href="route('flight-bookings.create', ticket.slug)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
+            <span v-if="ticket.sold_out" class="cursor-not-allowed rounded-[10px] bg-ink-200 px-6 py-2.5 text-sm font-bold text-ink-500" aria-disabled="true">Habis</span>
+            <Link v-else :href="route('flight-bookings.create', ticket.slug)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
         </div>
     </article>
 </template>

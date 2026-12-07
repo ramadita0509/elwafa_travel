@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Airport;
 use App\Models\BankAccount;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -95,21 +94,8 @@ class ApiCatalogTest extends TestCase
     public function test_hidden_products_are_not_found(): void
     {
         $ticket = FlightTicket::factory()->inactive()->create();
-        $package = UmrohPackage::factory()->create(['status' => 'inactive']);
 
         $this->getJson("/api/v1/flight-tickets/{$ticket->id}")->assertNotFound();
-        $this->getJson("/api/v1/umroh-packages/{$package->id}")->assertNotFound();
-    }
-
-    public function test_an_umroh_package_shows_its_room_prices(): void
-    {
-        $package = UmrohPackage::factory()->create(['price_quad' => 32_500_000, 'price_triple' => null, 'price_double' => null]);
-
-        $response = $this->getJson("/api/v1/umroh-packages/{$package->id}");
-
-        $response->assertOk()
-            ->assertJsonCount(1, 'data.room_prices')
-            ->assertJsonPath('data.room_prices.0.price', 32_500_000);
     }
 
     public function test_only_active_bank_accounts_are_listed(): void

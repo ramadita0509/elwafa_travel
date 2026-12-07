@@ -17,9 +17,12 @@ class FlightSearchOptions
     /**
      * @return array{origins: list<array{code: string, label: string}>, destinations: list<array{code: string, label: string}>, airlines: list<array{code: string, label: string}>, months: list<array{value: string, label: string, short_label: string, count: int}>, last_departure: string|null}
      */
-    public function handle(): array
+    public function handle(bool $groupTickets = false, bool $includeSoldOut = true): array
     {
-        $tickets = FlightTicket::bookable()->get(['origin_code', 'destination_code', 'airline_id', 'departure_date']);
+        $tickets = FlightTicket::searchable()
+            ->when(! $includeSoldOut, fn ($query) => $query->whereRaw(FlightTicket::HAS_SEATS_FOR_MINIMUM_GROUP))
+            ->when($groupTickets, fn ($query) => $query->whereNotNull('group_region'), fn ($query) => $query->whereNull('group_region'))
+            ->get(['origin_code', 'destination_code', 'airline_id', 'departure_date']);
         $airports = Airport::whereIn('code', $tickets->pluck('origin_code')->merge($tickets->pluck('destination_code'))->unique())->get()->keyBy('code');
 
         $airportOptions = fn (string $column): array => $tickets->pluck($column)->unique()->sort()

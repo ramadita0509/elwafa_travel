@@ -18,6 +18,17 @@ const passengerCount = computed(() => props.booking
     : 0);
 
 const printInvoice = () => window.print();
+const terms = [
+    'Deposit 30% (NONREFUNDABLE & NONTRANSFERABLE to other PNR or switch DATE)',
+    'Deposit will be NONREFUNDABLE & NONTRANSFERABLE to other PNR or switch DATE',
+    'Deadline Submit FULL PAYMENT as per original total seats confirmed 31D before departure',
+    'Deposit Time limit extension will be not allowed',
+    'CHD Fare not applicable',
+    'INF Fare will be 20% from FIT market fare available',
+    'Group materialization 80% apply from total seats confirm held for 31days before departure',
+    'Materialization penalty will be applied as per deposit payment finalized',
+    'Ticket conditions FIX DATE/FIX FLIGHT/NONREBOOK/NONREROUTE/NONREFUND',
+];
 </script>
 
 <template>
@@ -145,7 +156,7 @@ const printInvoice = () => window.print();
                                                 Berangkat {{ formatDateShort(booking.product.departure_date) }}
                                             </p>
                                             <p v-if="index === 0 && booking" class="mt-1 text-xs text-slate-600">
-                                                {{ passengerCount }} penumpang<template v-if="booking.room_type"> · Kamar {{ booking.room_type }}</template>
+                                                {{ passengerCount }} penumpang
                                             </p>
                                         </td>
                                         <td class="py-4 pr-4 text-right">{{ item.quantity }}</td>
@@ -183,11 +194,18 @@ const printInvoice = () => window.print();
                     </ul>
                 </section>
 
+                <section class="px-6 pt-6 sm:px-8">
+                    <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Syarat &amp; Ketentuan</h2>
+                    <ul class="mt-2 list-disc space-y-0.5 ps-4 text-[11px] leading-relaxed text-slate-500">
+                        <li v-for="(rule, index) in terms" :key="index">{{ rule }}</li>
+                    </ul>
+                </section>
+
                 <footer class="mt-7 border-t border-slate-200 bg-slate-50 px-6 py-5 text-xs text-slate-600 sm:px-8">
                     <div class="grid gap-4 sm:grid-cols-3">
                         <div>
                             <p class="text-slate-500">Nama Perusahaan</p>
-                            <p class="mt-1 font-semibold text-slate-800">Elwafa Tour &amp; Travel</p>
+                            <p class="mt-1 font-semibold text-slate-800">Elwafa Travel</p>
                         </div>
                         <div>
                             <p class="text-slate-500">Nomor Telepon / Email</p>
@@ -203,7 +221,7 @@ const printInvoice = () => window.print();
                         </div>
                     </div>
                     <p class="mt-5 border-t border-slate-200 pt-3 text-center">
-                        Invoice ini diterbitkan secara elektronik oleh Elwafa Tour &amp; Travel.
+                        Invoice ini diterbitkan secara elektronik oleh Elwafa Travel.
                     </p>
                 </footer>
             </article>

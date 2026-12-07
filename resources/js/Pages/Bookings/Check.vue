@@ -24,7 +24,7 @@ defineProps({
                 <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-2">
                     <div v-if="booking.product" class="sm:col-span-2">
                         <dt class="text-ink-500">Produk</dt>
-                        <dd class="font-bold">{{ booking.product.title }} · berangkat {{ formatDateShort(booking.product.departure_date) }}</dd>
+                        <dd class="font-bold">{{ booking.product.title }}<template v-if="booking.product.departure_date"> · berangkat {{ formatDateShort(booking.product.departure_date) }}</template></dd>
                     </div>
                     <div>
                         <dt class="text-ink-500">Penumpang</dt>

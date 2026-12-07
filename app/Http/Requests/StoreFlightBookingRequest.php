@@ -28,12 +28,20 @@ class StoreFlightBookingRequest extends StoreBookingRequest
                     return;
                 }
 
+                $minPax = $this->product()->min_pax;
+
+                if ($minPax !== null && count($this->validated('passengers')) < $minPax) {
+                    $validator->errors()->add('passengers', "Tiket group ini minimal {$minPax} pax.");
+
+                    return;
+                }
+
                 $departureDate = $this->product()->departure_date;
 
                 foreach ($this->validated('passengers') as $index => $passenger) {
                     $type = PassengerType::from($passenger['type']);
 
-                    if ($type === PassengerType::Adult) {
+                    if ($type === PassengerType::Adult || blank($passenger['birth_date'] ?? null)) {
                         continue;
                     }
 

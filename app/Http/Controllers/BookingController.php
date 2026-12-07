@@ -19,7 +19,7 @@ class BookingController extends Controller
     public function index(Request $request): Response
     {
         $bookings = $request->user()->bookings()
-            ->with('bookable.airline')
+            ->with(Booking::productRelations())
             ->latest()
             ->paginate(10);
 
@@ -32,7 +32,7 @@ class BookingController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        $booking->load(['invoice', 'bookable.airline', 'passengers', 'paymentProofs' => fn ($query) => $query->latest()]);
+        $booking->load(['invoice', ...Booking::productRelations(), 'passengers', 'paymentProofs' => fn ($query) => $query->latest()]);
 
         return Inertia::render('Bookings/Show', [
             'booking' => BookingResource::make($booking)->resolve(),
@@ -44,7 +44,7 @@ class BookingController extends Controller
     {
         Gate::authorize('view', $booking);
 
-        $booking->load(['invoice', 'bookable.airline', 'passengers']);
+        $booking->load(['invoice', ...Booking::productRelations(), 'passengers']);
 
         return $this->renderInvoice($booking);
     }

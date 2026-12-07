@@ -24,9 +24,4 @@ class Airline extends Model
     {
         return $this->hasMany(FlightTicket::class);
     }
-
-    public function umrohPackages(): HasMany
-    {
-        return $this->hasMany(UmrohPackage::class);
-    }
 }

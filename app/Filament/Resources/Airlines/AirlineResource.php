@@ -60,12 +60,11 @@ class AirlineResource extends Resource
                 TextColumn::make('code')->label('Kode')->weight('bold')->searchable(),
                 TextColumn::make('name')->label('Nama')->searchable(),
                 TextColumn::make('flight_tickets_count')->label('Tiket')->counts('flightTickets'),
-                TextColumn::make('umroh_packages_count')->label('Paket umroh')->counts('umrohPackages'),
             ])
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()
-                    ->hidden(fn (Airline $record): bool => $record->flightTickets()->exists() || $record->umrohPackages()->exists()),
+                    ->hidden(fn (Airline $record): bool => $record->flightTickets()->exists()),
             ]);
     }
 

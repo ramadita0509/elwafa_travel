@@ -23,7 +23,7 @@ class BookingCheckController extends Controller
             ]);
         }
 
-        $booking->load('bookable.airline');
+        $booking->load(Booking::productRelations());
 
         return BookingCheckResource::make($booking);
     }

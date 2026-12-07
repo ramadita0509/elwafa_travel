@@ -32,7 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('Elwafa Admin')
             ->brandLogo(fn (): View => view('filament.admin.brand-logo'))
             ->brandLogoHeight('2.75rem')
-            ->favicon(asset('favicon.svg'))
+            ->favicon(asset('favicon.png'))
             ->font('Plus Jakarta Sans')
             ->darkMode(false)
             ->topbar(false)

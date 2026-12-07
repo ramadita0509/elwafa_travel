@@ -6,7 +6,7 @@ use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * Status tampil sebuah tiket atau paket umroh di website.
+ * Status tampil sebuah tiket di website.
  */
 enum TicketStatus: string implements HasColor, HasLabel
 {

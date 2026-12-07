@@ -27,7 +27,7 @@ class BookingPaidInvoice extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $booking = $this->booking->loadMissing(['invoice', 'bookable.airline', 'passengers', 'customer']);
+        $booking = $this->booking->loadMissing(['invoice', ...Booking::productRelations(), 'passengers', 'customer']);
         $formatRupiah = fn (int $amount): string => Number::currency($amount, in: 'IDR', locale: 'id', precision: 0);
         $invoice = $booking->invoiceDetails();
 

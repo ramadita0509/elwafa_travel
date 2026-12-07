@@ -6,7 +6,6 @@ use App\Enums\BookingStatus;
 use App\Enums\TicketStatus;
 use App\Models\Booking;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -54,7 +53,7 @@ class BookingStats extends StatsOverviewWidget
         $sold = 0;
         $total = 0;
 
-        foreach ([FlightTicket::class, UmrohPackage::class] as $model) {
+        foreach ([FlightTicket::class] as $model) {
             $row = $model::query()
                 ->where('status', TicketStatus::Active)
                 ->whereBetween('departure_date', [now()->startOfMonth(), now()->endOfMonth()])

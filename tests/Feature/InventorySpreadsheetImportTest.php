@@ -2,15 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CatalogProductType;
 use App\Enums\ImportStatus;
 use App\Enums\TripType;
 use App\Imports\InventorySpreadsheetImporter;
 use App\Models\Airline;
+use App\Models\CatalogProduct;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Csv;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -37,7 +39,7 @@ class InventorySpreadsheetImportTest extends TestCase
         'Uang Muka (Rp)', 'Batas Pelunasan', 'Status *', 'Catatan',
     ];
 
-    public function test_it_creates_tickets_and_packages_and_skips_example_rows(): void
+    public function test_it_creates_tickets_skips_example_rows_and_ignores_the_old_package_sheet(): void
     {
         $saudia = Airline::factory()->create(['code' => 'SV', 'name' => 'Saudia']);
         $admin = User::factory()->admin()->create();
@@ -52,7 +54,7 @@ class InventorySpreadsheetImportTest extends TestCase
         $import = $this->importer()->import('local', $path, 'jadwal.xlsx', $admin);
 
         $this->assertSame(ImportStatus::Completed, $import->status);
-        $this->assertSame(2, $import->created_count);
+        $this->assertSame(1, $import->created_count);
         $this->assertSame(0, $import->failed_count);
         $this->assertTrue($import->user->is($admin));
 
@@ -65,10 +67,6 @@ class InventorySpreadsheetImportTest extends TestCase
         $this->assertSame('17:30:00', $ticket->departure_time);
         $this->assertSame(14_500_000, $ticket->price_adult);
         $this->assertTrue($ticket->import->is($import));
-
-        $package = UmrohPackage::sole();
-        $this->assertSame('UMR-FEB27-12', $package->code);
-        $this->assertSame(32_500_000, $package->price_quad);
     }
 
     public function test_uploading_the_same_pnr_again_updates_the_ticket_instead_of_duplicating_it(): void
@@ -173,9 +171,127 @@ class InventorySpreadsheetImportTest extends TestCase
         $path = Storage::disk('local')->path('lain.xlsx');
         (new Xlsx($spreadsheet))->save($path);
 
-        $this->expectExceptionMessage('Sheet "Tiket Pesawat" atau "Paket Umroh" tidak ditemukan');
+        $this->expectExceptionMessage('Sheet "Tiket Pesawat", "Tiket Group", "Paket LA" atau "Visa" tidak ditemukan');
 
         $this->importer()->analyze($path);
+    }
+
+    public function test_the_group_ticket_sheet_creates_group_tickets_with_region_and_minimum_pax(): void
+    {
+        Airline::factory()->create(['code' => 'SV', 'name' => 'Saudia']);
+        $path = $this->storeSpreadsheet([], sheets: [
+            'Tiket Group' => [
+                $this->groupTicketRow(['PNR *' => 'CONTOH1']),
+                $this->groupTicketRow(),
+            ],
+        ]);
+
+        $import = $this->importer()->import('local', $path, 'group.xlsx', null);
+
+        $this->assertSame(1, $import->created_count);
+        $ticket = FlightTicket::sole();
+        $this->assertSame('G7QX2P', $ticket->pnr);
+        $this->assertSame('umroh', $ticket->group_region);
+        $this->assertSame(30, $ticket->min_pax);
+        $this->assertTrue($ticket->isGroupTicket());
+    }
+
+    public function test_a_pnr_cannot_move_between_the_ticket_and_group_ticket_sheets(): void
+    {
+        $saudia = Airline::factory()->create(['code' => 'SV', 'name' => 'Saudia']);
+        FlightTicket::factory()->for($saudia)->create(['pnr' => 'G7QX2P']);
+        $path = $this->storeSpreadsheet([], sheets: ['Tiket Group' => [$this->groupTicketRow()]]);
+
+        $import = $this->importer()->import('local', $path, 'group.xlsx', null);
+
+        $this->assertSame(1, $import->failed_count);
+        $this->assertSame('Tiket Group', $import->row_errors[0]['sheet']);
+        $this->assertSame(['PNR ini terdaftar sebagai tiket pesawat biasa, ubah lewat sheet "Tiket Pesawat"'], $import->row_errors[0]['errors']);
+        $this->assertNull(FlightTicket::sole()->group_region);
+    }
+
+    public function test_paket_la_and_visa_sheets_create_products_and_update_them_on_reupload(): void
+    {
+        $sheets = [
+            'Paket LA' => [$this->paketLaRow(['Nama Paket *' => 'CONTOH - Mesir 8 Hari']), $this->paketLaRow()],
+            'Visa' => [$this->visaRow()],
+        ];
+        $this->importer()->import('local', $this->storeSpreadsheet([], sheets: $sheets), 'produk.xlsx', null);
+
+        $sheets['Paket LA'][1]['Harga per Pax (Rp) *'] = 9_000_000;
+        $path = $this->storeSpreadsheet([], sheets: $sheets);
+        $analysis = $this->importer()->analyze(Storage::disk('local')->path($path));
+        $import = $this->importer()->import('local', $path, 'produk.xlsx', null);
+
+        $this->assertSame(['Harga per Pax'], $analysis[InventorySpreadsheetImporter::PAKET_LA][0]['changes']);
+        $this->assertSame('unchanged', $analysis[InventorySpreadsheetImporter::VISA][0]['action']);
+        $this->assertSame(1, $import->updated_count);
+        $this->assertSame(2, CatalogProduct::count());
+
+        $package = CatalogProduct::where('type', CatalogProductType::PaketLa)->sole();
+        $this->assertSame('abu-dhabi-dubai', $package->region);
+        $this->assertSame(9_000_000, $package->price_per_pax);
+        $this->assertSame(['6 hari', 'Hotel bintang 4'], $package->highlights);
+        $this->assertSame(['Hotel', 'Bus AC', 'Tour guide'], $package->includes);
+        $this->assertTrue($package->is_active);
+
+        $visa = CatalogProduct::where('type', CatalogProductType::Visa)->sole();
+        $this->assertSame('korea-selatan', $visa->region);
+        $this->assertSame(14, $visa->processing_days);
+        $this->assertSame('Visa elektronik', $visa->visa_kind);
+        $this->assertTrue($visa->needs_appointment);
+        $this->assertFalse($visa->needs_physical_passport);
+        $this->assertFalse($visa->is_active);
+    }
+
+    public function test_invalid_product_choices_are_reported(): void
+    {
+        $path = $this->storeSpreadsheet([], sheets: [
+            'Paket LA' => [$this->paketLaRow(['Tujuan *' => 'Jepang', 'Minimal Pax *' => 7])],
+            'Visa' => [$this->visaRow(['Jenis Visa *' => 'Visa on arrival', 'Butuh Appointment' => 'Mungkin'])],
+        ]);
+
+        $import = $this->importer()->import('local', $path, 'produk.xlsx', null);
+
+        $this->assertSame(2, $import->failed_count);
+        $this->assertSame(0, CatalogProduct::count());
+        $errors = collect($import->row_errors)->keyBy('sheet');
+        $this->assertSame([
+            'Tujuan: "Jepang" tidak dikenal, pilih: Mesir / Turki / Abu Dhabi - Dubai / Doha / Asia',
+            'Minimal Pax: 7 tidak tersedia, pilih: 5 / 10 / 30 / 50 / 100',
+        ], $errors['Paket LA']['errors']);
+        $this->assertSame([
+            'Jenis Visa: "Visa on arrival" tidak dikenal, pilih: Visa kertas/stiker / Visa elektronik',
+            'Butuh Appointment: "Mungkin" tidak dikenal, isi Ya atau Tidak',
+        ], $errors['Visa']['errors']);
+    }
+
+    public function test_every_sheet_of_the_real_template_is_read_and_its_example_rows_are_skipped(): void
+    {
+        Airline::factory()->create(['code' => 'SV', 'name' => 'Saudia']);
+        $spreadsheet = IOFactory::load(public_path('templates/template-import-elwafa.xlsx'));
+        $rows = [
+            'Tiket Pesawat' => array_values($this->ticketRow()),
+            'Tiket Group' => array_values($this->groupTicketRow()),
+            'Paket LA' => array_values($this->paketLaRow()),
+            'Visa' => array_values($this->visaRow()),
+        ];
+
+        foreach ($rows as $title => $row) {
+            $sheet = $spreadsheet->getSheetByName($title);
+            $sheet->fromArray($row, null, 'A'.($sheet->getHighestDataRow('A') + 1));
+        }
+
+        Storage::fake('local');
+        $path = Storage::disk('local')->path('template.xlsx');
+        (new Xlsx($spreadsheet))->save($path);
+
+        $analysis = $this->importer()->analyze($path);
+
+        foreach (InventorySpreadsheetImporter::SHEET_NAMES as $sheet => $title) {
+            $this->assertCount(1, $analysis[$sheet], $title);
+            $this->assertSame('create', $analysis[$sheet][0]['action'], $title.': '.implode('; ', $analysis[$sheet][0]['errors']));
+        }
     }
 
     private function importer(): InventorySpreadsheetImporter
@@ -217,6 +333,67 @@ class InventorySpreadsheetImportTest extends TestCase
     }
 
     /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function groupTicketRow(array $overrides = []): array
+    {
+        return array_replace(
+            ['Wilayah *' => 'Tiket Umroh', 'Minimal Pax *' => 30],
+            $this->ticketRow(['PNR *' => 'G7QX2P']),
+            $overrides,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function paketLaRow(array $overrides = []): array
+    {
+        return array_replace([
+            'Nama Paket *' => 'LA Dubai 6 Hari',
+            'Tujuan *' => 'Abu Dhabi - Dubai',
+            'Keterangan Singkat' => 'Hotel dekat Dubai Mall',
+            'Badge' => 'Promo',
+            'Minimal Pax *' => 10,
+            'Harga per Pax (Rp) *' => 8_500_000,
+            'Info Singkat' => '6 hari; Hotel bintang 4',
+            'Sudah Termasuk' => "Hotel; Bus AC\nTour guide",
+            'Deskripsi' => 'City tour Dubai dan Abu Dhabi.',
+            'Urutan Tampil' => null,
+            'Status *' => 'Aktif',
+        ], $overrides);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function visaRow(array $overrides = []): array
+    {
+        return array_replace([
+            'Nama Visa *' => 'Visa Turis Korea',
+            'Negara *' => 'Korea Selatan',
+            'Keterangan Singkat' => null,
+            'Badge' => null,
+            'Minimal Pax *' => 5,
+            'Harga per Pax (Rp) *' => 1_500_000,
+            'Harga Coret (Rp)' => 1_750_000,
+            'Lama Proses (hari) *' => 14,
+            'Masa Berlaku *' => '90 hari',
+            'Jenis Visa *' => 'visa elektronik',
+            'Butuh Appointment' => 'Ya',
+            'Butuh Paspor Fisik' => 'Tidak',
+            'Info Singkat' => null,
+            'Persyaratan Dokumen' => 'Paspor; Pas foto; Rekening koran',
+            'Deskripsi' => null,
+            'Urutan Tampil' => 1,
+            'Status *' => 'Nonaktif',
+        ], $overrides);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function packageRow(): array
@@ -253,8 +430,9 @@ class InventorySpreadsheetImportTest extends TestCase
      *
      * @param  list<array<string, mixed>>  $tickets
      * @param  list<array<string, mixed>>  $packages
+     * @param  array<string, list<array<string, mixed>>>  $sheets  extra sheets by title, headers taken from the first row's keys
      */
-    private function storeSpreadsheet(array $tickets, array $packages = [], string $extension = 'xlsx'): string
+    private function storeSpreadsheet(array $tickets, array $packages = [], string $extension = 'xlsx', array $sheets = []): string
     {
         Storage::fake('local');
 
@@ -262,6 +440,12 @@ class InventorySpreadsheetImportTest extends TestCase
         $spreadsheet->getActiveSheet()
             ->setTitle('Tiket Pesawat')
             ->fromArray([self::TICKET_HEADERS, ...array_map(fn (array $row): array => array_values($row), $tickets)]);
+
+        foreach ($sheets as $title => $rows) {
+            $spreadsheet->createSheet()
+                ->setTitle($title)
+                ->fromArray([array_keys($rows[0]), ...array_map(fn (array $row): array => array_values($row), $rows)]);
+        }
 
         if ($packages !== []) {
             $spreadsheet->createSheet()

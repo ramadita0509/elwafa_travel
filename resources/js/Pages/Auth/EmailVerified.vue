@@ -22,7 +22,7 @@ defineProps({
             <h1 class="mt-4 text-2xl font-extrabold text-brand-900">Email berhasil diverifikasi</h1>
             <p class="mt-2 text-sm leading-relaxed text-ink-600">
                 Akun <strong class="text-ink-900">{{ email }}</strong> sudah aktif.
-                Silakan kembali ke aplikasi El Wafa Travel dan masuk untuk mulai memesan tiket pesawat atau paket umroh.
+                Silakan kembali ke aplikasi El Wafa Travel dan masuk untuk mulai memesan tiket pesawat, tiket group, atau paket LA.
             </p>
         </div>
 

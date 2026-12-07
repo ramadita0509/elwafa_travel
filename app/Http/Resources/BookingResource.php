@@ -29,7 +29,6 @@ class BookingResource extends JsonResource
             'adult_count' => $this->adult_count,
             'child_count' => $this->child_count,
             'infant_count' => $this->infant_count,
-            'room_type' => $this->room_type?->getLabel(),
             'total_price' => $this->total_price,
             'unique_code' => $this->unique_code,
             'amount_due' => $this->amountDue(),

@@ -2,14 +2,14 @@
 
 namespace App\Actions\Bookings;
 
+use App\Actions\Catalog\CatalogListing;
 use App\Enums\BookingStatus;
 use App\Enums\PassengerType;
-use App\Enums\RoomType;
 use App\Enums\UserRole;
 use App\Models\Booking;
+use App\Models\CatalogProduct;
 use App\Models\Customer;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use App\Notifications\BookingReceived;
 use Illuminate\Support\Carbon;
@@ -19,22 +19,22 @@ use Illuminate\Support\Number;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A customer books seats on a flight ticket or umroh package: the seats are held
+ * A customer books seats on a flight ticket (seats are held) or a Tiket Group, Paket LA or Visa product: the seats are held
  * until the payment window closes, and the booking waits for a bank transfer.
  */
 class CreateBooking
 {
     public const int PAYMENT_WINDOW_HOURS = 1;
 
-    public function __construct(private BookingCustomerNotifier $customerNotifier) {}
+    public function __construct(private BookingCustomerNotifier $customerNotifier, private CatalogListing $catalogListing) {}
 
     /**
      * @param  array{contact_name: string, contact_phone: string, contact_email?: string|null, notes?: string|null}  $contact
      * @param  list<array{type: string, title: string, first_name: string, last_name?: string|null, birth_date?: string|null, nationality?: string|null, passport_number?: string|null, passport_expiry?: string|null}>  $passengers
      */
-    public function handle(Customer $customer, FlightTicket|UmrohPackage $product, array $contact, array $passengers, ?RoomType $roomType = null): Booking
+    public function handle(Customer $customer, FlightTicket|CatalogProduct $product, array $contact, array $passengers): Booking
     {
-        $booking = DB::transaction(function () use ($customer, $product, $contact, $passengers, $roomType): Booking {
+        $booking = DB::transaction(function () use ($customer, $product, $contact, $passengers): Booking {
             $product = $product->newQuery()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
             $counts = collect(PassengerType::cases())
@@ -43,15 +43,11 @@ class CreateBooking
                 ]);
             $seatCount = $counts[PassengerType::Adult->value] + $counts[PassengerType::Child->value];
 
-            if (! $product->isBookable()) {
-                throw ValidationException::withMessages(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
+            if ($product instanceof CatalogProduct) {
+                $this->ensureCatalogProductIsBookable($product, count($passengers));
+            } else {
+                $this->holdSeats($product, $seatCount);
             }
-
-            if ($seatCount > $product->availableSeats()) {
-                throw ValidationException::withMessages(['passengers' => "Sisa seat tinggal {$product->availableSeats()}. Kurangi jumlah penumpang."]);
-            }
-
-            $product->forceFill(['booked_seats' => $product->booked_seats + $seatCount])->save();
 
             $booking = Booking::create([
                 'code' => Booking::generateCode(),
@@ -64,8 +60,7 @@ class CreateBooking
                 'adult_count' => $counts[PassengerType::Adult->value],
                 'child_count' => $counts[PassengerType::Child->value],
                 'infant_count' => $counts[PassengerType::Infant->value],
-                'room_type' => $roomType,
-                'total_price' => $this->totalPrice($product, $passengers, $roomType),
+                'total_price' => $this->totalPrice($product, $passengers),
                 'unique_code' => random_int(1, 999),
                 'status' => BookingStatus::PendingPayment,
                 'expires_at' => $this->paymentDeadline($product),
@@ -119,16 +114,10 @@ class CreateBooking
     /**
      * @param  list<array{type: string}>  $passengers
      */
-    private function totalPrice(FlightTicket|UmrohPackage $product, array $passengers, ?RoomType $roomType): int
+    private function totalPrice(FlightTicket|CatalogProduct $product, array $passengers): int
     {
-        if ($product instanceof UmrohPackage) {
-            $price = $roomType === null ? null : $product->priceFor($roomType);
-
-            if ($price === null) {
-                throw ValidationException::withMessages(['room_type' => 'Tipe kamar ini tidak tersedia untuk paket ini.']);
-            }
-
-            return $price * count($passengers);
+        if ($product instanceof CatalogProduct) {
+            return $this->catalogListing->pricePerPax($product, count($passengers)) * count($passengers);
         }
 
         return collect($passengers)->sum(function (array $passenger) use ($product): int {
@@ -143,12 +132,40 @@ class CreateBooking
         });
     }
 
+    private function ensureCatalogProductIsBookable(CatalogProduct $product, int $pax): void
+    {
+        if (! $product->is_active) {
+            throw ValidationException::withMessages(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
+        }
+
+        if ($pax < $product->min_pax) {
+            throw ValidationException::withMessages(['passengers' => "Minimal {$product->min_pax} pax untuk produk ini."]);
+        }
+    }
+
+    private function holdSeats(FlightTicket $product, int $seatCount): void
+    {
+        if (! $product->isBookable()) {
+            throw ValidationException::withMessages(['passengers' => 'Maaf, produk ini sudah tidak bisa dipesan.']);
+        }
+
+        if ($seatCount > $product->availableSeats()) {
+            throw ValidationException::withMessages(['passengers' => "Sisa seat tinggal {$product->availableSeats()}. Kurangi jumlah penumpang."]);
+        }
+
+        $product->forceFill(['booked_seats' => $product->booked_seats + $seatCount])->save();
+    }
+
     /**
      * The payment window, cut short by the product's own payment deadline when it falls earlier.
      */
-    private function paymentDeadline(FlightTicket|UmrohPackage $product): Carbon
+    private function paymentDeadline(FlightTicket|CatalogProduct $product): Carbon
     {
         $deadline = now()->addHours(self::PAYMENT_WINDOW_HOURS);
+
+        if ($product instanceof CatalogProduct) {
+            return $deadline;
+        }
         $productDeadline = $product->payment_deadline?->copy()->endOfDay();
 
         if ($productDeadline !== null && $productDeadline->isFuture() && $productDeadline->isBefore($deadline)) {

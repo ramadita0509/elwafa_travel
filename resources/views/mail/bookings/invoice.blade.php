@@ -29,9 +29,6 @@ Terima kasih, pembayaran Anda telah kami verifikasi dan berstatus **Lunas**.
 | Perkiraan tiba pulang | {{ $booking->bookable->return_arrival_time ? substr($booking->bookable->return_arrival_time, 0, 5) : '—' }} |
 @endif
 @endif
-@if ($booking->room_type)
-| Tipe kamar | {{ $booking->room_type->getLabel() }} |
-@endif
 | Penumpang | {{ $passengers }} |
 | Harga | {{ $totalPrice }} |
 | Kode unik | {{ $uniqueCode }} |

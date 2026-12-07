@@ -2,10 +2,13 @@
 import { computed, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import DateField from '@/Components/DateField.vue';
+import PaxField from '@/Components/PaxField.vue';
 import SearchField from '@/Components/SearchField.vue';
 import { toIsoDate } from '@/format';
 
 const props = defineProps({
+    searchUrl: { type: String, default: null },
+    group: { type: Boolean, default: false },
     options: Object,
     filters: { type: Object, default: () => ({}) },
 });
@@ -29,11 +32,12 @@ const form = reactive({
     destination: props.filters.destination ?? '',
     date_from: props.filters.date_from ?? monthStart ?? '',
     date_to: props.filters.date_to ?? monthEnd ?? '',
-    passengers: props.filters.passengers ? Number(props.filters.passengers) : 1,
+    passengers: props.filters.passengers ? Number(props.filters.passengers) : (props.group ? '' : 1),
 });
 
 const airports = (list) => list.map((airport) => ({ value: airport.code, label: airport.label }));
-const passengerOptions = Array.from({ length: 9 }, (_, index) => ({ value: index + 1, label: `${index + 1} orang`, hint: 'Dewasa & anak' }));
+/** Matches StoreBookingRequest::MAX_PASSENGERS, the most a search accepts. */
+const maxPassengers = 200;
 const lastDeparture = computed(() => props.options.last_departure ?? undefined);
 
 const setDateFrom = (value) => {
@@ -53,9 +57,12 @@ const nextMonths = (months) => {
 };
 
 const search = () => {
+    const passengers = Math.min(Math.max(parseInt(form.passengers, 10) || 0, 0), maxPassengers);
+    form.passengers = passengers || (props.group ? '' : 1);
+
     const query = Object.fromEntries(Object.entries(form).filter(([key, value]) => value && !(key === 'passengers' && value === 1)));
 
-    router.get(route('flight-tickets.index'), query);
+    router.get(props.searchUrl ?? route('flight-tickets.index'), query);
 };
 </script>
 
@@ -66,7 +73,14 @@ const search = () => {
             <SearchField v-model="form.destination" label="Ke" :options="airports(options.destinations)" placeholder="Semua tujuan" hint="Bandara tujuan" />
             <DateField :model-value="form.date_from" label="Berangkat dari tanggal" placeholder="Hari ini" hint="Tanggal paling awal" :min="today" :max="lastDeparture" @update:model-value="setDateFrom" />
             <DateField v-model="form.date_to" label="Sampai tanggal" placeholder="Semua tanggal" hint="Tanggal paling akhir" :min="form.date_from || today" :max="lastDeparture" />
-            <SearchField v-model="form.passengers" label="Penumpang" :options="passengerOptions" />
+            <PaxField
+                v-model="form.passengers"
+                label="Penumpang"
+                :unit="group ? 'pax' : 'orang'"
+                :placeholder="group ? 'Semua' : '1'"
+                :hint="group ? 'Tulis jumlah rombongan' : 'Dewasa & anak'"
+                :max="maxPassengers"
+            />
             <button type="submit" class="flex h-16 items-center justify-center gap-2 rounded-xl bg-brand-700 px-6 text-base font-bold text-white transition hover:bg-brand-900 sm:col-span-2 lg:col-span-1">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                 Cari Tiket

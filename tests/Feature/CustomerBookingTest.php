@@ -9,7 +9,6 @@ use App\Models\BankAccount;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use App\Notifications\PaymentProofSubmitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,16 +80,6 @@ class CustomerBookingTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('booking.pnr', null));
         $this->actingAs($customer)->get("/booking-saya/{$paid->code}")
             ->assertInertia(fn (Assert $page) => $page->where('booking.pnr', 'ABC123'));
-    }
-
-    public function test_a_paid_booking_shows_no_pnr_until_the_admin_fills_it_in(): void
-    {
-        $customer = Customer::factory()->create();
-        $package = UmrohPackage::factory()->create(['pnr' => null]);
-        $booking = Booking::factory()->for($customer)->for($package, 'bookable')->paid()->create();
-
-        $this->actingAs($customer)->get("/booking-saya/{$booking->code}")
-            ->assertInertia(fn (Assert $page) => $page->where('booking.pnr', null));
     }
 
     public function test_a_paid_flight_invoice_includes_both_legs_times_and_transit(): void

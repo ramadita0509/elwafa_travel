@@ -3,8 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Enums\PassengerType;
+use App\Models\CatalogProduct;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,12 +15,12 @@ use Illuminate\Validation\Validator;
  */
 abstract class StoreBookingRequest extends FormRequest
 {
-    public const int MAX_PASSENGERS = 50;
+    public const int MAX_PASSENGERS = 200;
 
     /**
-     * The ticket or package being booked.
+     * The ticket being booked.
      */
-    abstract public function product(): FlightTicket|UmrohPackage;
+    abstract public function product(): FlightTicket|CatalogProduct;
 
     public function authorize(): bool
     {
@@ -39,10 +39,12 @@ abstract class StoreBookingRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:500'],
             'passengers' => ['required', 'array', 'min:1', 'max:'.self::MAX_PASSENGERS],
             'passengers.*.type' => ['required', Rule::enum(PassengerType::class)],
-            'passengers.*.title' => ['required', 'string', 'max:20'],
-            'passengers.*.first_name' => ['required', 'string', 'max:100'],
+            'passengers.0.title' => ['required', 'string', 'max:20'],
+            'passengers.0.first_name' => ['required', 'string', 'max:100'],
+            'passengers.*.title' => ['nullable', 'string', 'max:20'],
+            'passengers.*.first_name' => ['nullable', 'string', 'max:100'],
             'passengers.*.last_name' => ['nullable', 'string', 'max:100'],
-            'passengers.*.birth_date' => ['nullable', 'date', 'before_or_equal:today', 'required_unless:passengers.*.type,'.PassengerType::Adult->value],
+            'passengers.*.birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'passengers.*.nationality' => ['nullable', 'string', 'max:50'],
             'passengers.*.passport_number' => ['nullable', 'string', 'max:30'],
             'passengers.*.passport_expiry' => ['nullable', 'date', 'after:today'],
@@ -85,6 +87,8 @@ abstract class StoreBookingRequest extends FormRequest
             'contact_phone' => 'nomor WhatsApp',
             'contact_email' => 'email',
             'passengers' => 'penumpang',
+            'passengers.0.title' => 'sapaan',
+            'passengers.0.first_name' => 'nama depan',
             'passengers.*.title' => 'sapaan',
             'passengers.*.first_name' => 'nama depan',
             'passengers.*.last_name' => 'nama belakang',
@@ -101,7 +105,6 @@ abstract class StoreBookingRequest extends FormRequest
     {
         return [
             'required' => ':Attribute wajib diisi.',
-            'required_unless' => ':Attribute wajib diisi untuk anak dan bayi.',
             'max' => ':Attribute maksimal :max karakter.',
             'passengers.max' => 'Maksimal :max penumpang per booking.',
             'passengers.min' => 'Minimal 1 penumpang.',
@@ -112,6 +115,25 @@ abstract class StoreBookingRequest extends FormRequest
             'regex' => ':Attribute hanya boleh berisi angka, spasi, atau tanda +.',
             'enum' => ':Attribute tidak valid.',
         ];
+    }
+
+    /**
+     * Only the lead jamaah fills in their details; the rest of the group is named after them until the admin completes the manifest.
+     *
+     * @return list<array<string, string|null>>
+     */
+    public function passengers(): array
+    {
+        $passengers = array_values($this->validated('passengers'));
+        $lead = $passengers[0];
+
+        return array_map(fn (array $passenger, int $index): array => $index === 0 ? $passenger : [
+            ...$passenger,
+            'title' => filled($passenger['title'] ?? null) ? $passenger['title'] : '-',
+            'first_name' => filled($passenger['first_name'] ?? null)
+                ? $passenger['first_name']
+                : 'Jamaah '.($index + 1).' (rombongan '.$lead['first_name'].')',
+        ], $passengers, array_keys($passengers));
     }
 
     /**

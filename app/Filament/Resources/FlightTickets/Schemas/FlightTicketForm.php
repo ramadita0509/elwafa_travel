@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\FlightTickets\Schemas;
 
+use App\Actions\Catalog\CatalogListing;
 use App\Enums\CabinClass;
 use App\Enums\TicketStatus;
 use App\Enums\TripType;
@@ -18,12 +19,28 @@ use Filament\Schemas\Schema;
 
 class FlightTicketForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, bool $groupTicket = false): Schema
     {
         $isRoundTrip = fn (Get $get): bool => in_array($get('trip_type'), [TripType::RoundTrip, TripType::RoundTrip->value], true);
 
         return $schema
             ->components([
+                ...($groupTicket ? [
+                    Section::make('Tiket Group')
+                        ->columns(2)
+                        ->columnSpanFull()
+                        ->components([
+                            Select::make('group_region')
+                                ->label('Wilayah')
+                                ->options(CatalogListing::REGIONS['group'])
+                                ->required(),
+                            Select::make('min_pax')
+                                ->label('Minimal pax')
+                                ->options(array_combine(CatalogListing::PAX_TIERS, array_map(fn (int $pax): string => "{$pax} pax", CatalogListing::PAX_TIERS)))
+                                ->default(CatalogListing::PAX_TIERS[0])
+                                ->required(),
+                        ]),
+                ] : []),
                 Section::make('PNR & penerbangan pergi')
                     ->columns(3)
                     ->columnSpanFull()

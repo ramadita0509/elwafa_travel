@@ -3,9 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Airline;
-use App\Models\Airport;
+use App\Models\CatalogProduct;
+use App\Models\Customer;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
+use Database\Seeders\CatalogProductSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -21,36 +22,166 @@ class CatalogTest extends TestCase
         FlightTicket::factory()->inactive()->create();
         FlightTicket::factory()->departed()->create();
         FlightTicket::factory()->soldOut()->create();
-        $package = UmrohPackage::factory()->create();
 
         $response = $this->get('/');
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Home')
             ->has('flightTickets.data', 1)
-            ->where('flightTickets.data.0.id', $bookable->id)
-            ->has('umrohPackages.data', 1)
-            ->where('umrohPackages.data.0.id', $package->id));
+            ->where('flightTickets.data.0.id', $bookable->id));
     }
 
-    public function test_the_home_page_lists_popular_destinations_from_bookable_tickets(): void
+    public function test_popular_destinations_link_to_paket_la(): void
     {
-        Airport::factory()->create(['code' => 'JED', 'city' => 'Jeddah', 'photo_path' => 'airports/jeddah.jpg']);
-        Airport::factory()->create(['code' => 'MED', 'city' => 'Madinah']);
-        FlightTicket::factory()->count(2)->sequence(['price_adult' => 15_000_000], ['price_adult' => 11_200_000])
-            ->create(['destination_code' => 'JED']);
-        FlightTicket::factory()->create(['destination_code' => 'MED', 'price_adult' => 9_000_000]);
-        FlightTicket::factory()->inactive()->create(['destination_code' => 'KUL']);
+        $this->seed(CatalogProductSeeder::class);
 
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('popularDestinations', 2)
-            ->where('popularDestinations.0.code', 'JED')
-            ->where('popularDestinations.0.city', 'Jeddah')
-            ->where('popularDestinations.0.ticket_count', 2)
-            ->where('popularDestinations.0.starting_price', 11_200_000)
-            ->where('popularDestinations.0.photo_url', Storage::disk('public')->url('airports/jeddah.jpg'))
-            ->where('popularDestinations.1.code', 'MED')
-            ->where('popularDestinations.1.photo_url', null));
+            ->has('popularDestinations', 5)
+            ->where('popularDestinations.0.slug', 'mesir')
+            ->where('popularDestinations.0.package_count', 2));
+
+        $this->get(route('catalog.paket-la', ['slug' => 'mesir']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Catalog/Index')
+            ->where('region', 'mesir')
+            ->has('items', 2));
+    }
+
+    public function test_catalog_hides_products_whose_minimum_group_is_larger_than_the_chosen_pax(): void
+    {
+        $this->seed(CatalogProductSeeder::class);
+
+        $this->get(route('catalog.paket-la', ['slug' => 'mesir', 'pax' => 10]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('pax', 10)
+            ->has('items', 1)
+            ->where('items.0.min_pax', 10)
+            ->where('items.0.price_tier', 10));
+
+        $this->get(route('catalog.visa', ['pax' => 5]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('items', 6));
+    }
+
+    public function test_catalog_accepts_a_typed_pax_count_and_prices_it_at_the_lower_tier(): void
+    {
+        $this->seed(CatalogProductSeeder::class);
+
+        $this->get(route('catalog.paket-la', ['slug' => 'mesir', 'pax' => 23]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('pax', 23)
+            ->has('items', 1)
+            ->where('items.0.price_tier', 10));
+
+        $this->get(route('catalog.paket-la', ['pax' => 0]))->assertOk()->assertInertia(fn (Assert $page) => $page->where('pax', null));
+        $this->get(route('catalog.paket-la', ['pax' => 501]))->assertOk()->assertInertia(fn (Assert $page) => $page->where('pax', null));
+    }
+
+    public function test_a_catalog_product_opens_its_detail_page_with_group_prices(): void
+    {
+        $product = CatalogProduct::factory()->create([
+            'title' => 'Cairo Explorer',
+            'min_pax' => 10,
+            'price_per_pax' => 10_000_000,
+            'itinerary' => [['title' => 'Tiba di Kairo', 'description' => 'Check-in hotel.', 'meals' => 'Malam']],
+        ]);
+
+        $this->get(route('catalog.show', $product))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Catalog/Show')
+            ->where('product.title', 'Cairo Explorer')
+            ->where('product.price_per_pax', 9_700_000)
+            ->has('product.tier_prices', 4)
+            ->where('product.tier_prices.3.price', 9_000_000)
+            ->where('product.image_url', '/images/destinations/mesir.jpg')
+            ->where('product.itinerary.0.title', 'Tiba di Kairo'));
+    }
+
+    public function test_an_uploaded_photo_replaces_the_stock_destination_photo(): void
+    {
+        $visa = CatalogProduct::factory()->create([
+            'type' => 'visa',
+            'region' => 'jepang',
+            'image_path' => 'catalog/jepang.jpg',
+        ]);
+
+        $this->get(route('catalog.show', $visa))->assertInertia(fn (Assert $page) => $page
+            ->where('product.image_url', Storage::disk('public')->url('catalog/jepang.jpg')));
+    }
+
+    public function test_inactive_catalog_products_are_hidden(): void
+    {
+        $product = CatalogProduct::factory()->inactive()->create();
+
+        $this->get(route('catalog.show', $product))->assertNotFound();
+        $this->get(route('catalog.paket-la'))->assertInertia(fn (Assert $page) => $page->has('items', 0));
+    }
+
+    public function test_the_order_button_opens_the_inquiry_form_for_each_product_type(): void
+    {
+        CatalogProduct::factory()->create(['type' => 'visa', 'region' => 'jepang', 'title' => 'Visa Jepang']);
+
+        $this->get(route('inquiry.group', ['slug' => 'asia']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Inquiry/Create')->where('type', 'group')->where('destination', 'Asia'));
+        $this->get(route('inquiry.paket-la', ['slug' => 'mesir']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('type', 'paket-la')->where('destination', 'Mesir'));
+        $this->get(route('inquiry.visa', ['slug' => 'jepang']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('type', 'visa')->where('destination', 'Visa Jepang'));
+        $this->get(route('inquiry.visa', ['slug' => 'antartika']))->assertNotFound();
+    }
+
+    public function test_the_group_page_lists_only_group_tickets_for_the_region_and_group_size(): void
+    {
+        $regular = FlightTicket::factory()->create();
+        $asiaForTen = FlightTicket::factory()->create(['group_region' => 'asia', 'min_pax' => 10]);
+        $asiaForFifty = FlightTicket::factory()->create(['group_region' => 'asia', 'min_pax' => 50]);
+        $umroh = FlightTicket::factory()->create(['group_region' => 'umroh', 'min_pax' => 10]);
+
+        $this->get(route('catalog.group', ['slug' => 'asia', 'passengers' => 30]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('FlightTickets/Index')
+            ->where('group.region', 'asia')
+            ->has('tickets.data', 1)
+            ->where('tickets.data.0.id', $asiaForTen->id)
+            ->where('tickets.data.0.min_pax', 10));
+
+        $this->get(route('catalog.group'))->assertInertia(fn (Assert $page) => $page->has('tickets.data', 3));
+
+        $this->get(route('flight-tickets.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('tickets.data', 1)
+            ->where('tickets.data.0.id', $regular->id));
+    }
+
+    public function test_sold_out_tickets_stay_searchable_but_are_listed_last_and_cannot_be_booked(): void
+    {
+        $soldOut = FlightTicket::factory()->soldOut()->create(['price_adult' => 1_000_000]);
+        $available = FlightTicket::factory()->create(['price_adult' => 9_000_000]);
+
+        $this->get(route('flight-tickets.index', ['passengers' => 5]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('tickets.data', 2)
+            ->where('tickets.data.0.id', $available->id)
+            ->where('tickets.data.0.sold_out', false)
+            ->where('tickets.data.1.id', $soldOut->id)
+            ->where('tickets.data.1.sold_out', true));
+
+        $this->get(route('flight-tickets.show', $soldOut))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('ticket.sold_out', true)
+            ->where('ticket.is_bookable', false));
+
+        $this->actingAs(Customer::factory()->create())
+            ->get(route('flight-bookings.create', $soldOut))
+            ->assertRedirect(route('flight-tickets.show', $soldOut));
+    }
+
+    public function test_a_group_ticket_with_fewer_seats_left_than_its_minimum_group_is_sold_out(): void
+    {
+        $ticket = FlightTicket::factory()->create(['group_region' => 'asia', 'min_pax' => 50, 'total_seats' => 60, 'booked_seats' => 39]);
+
+        $this->get(route('flight-tickets.show', $ticket))->assertInertia(fn (Assert $page) => $page
+            ->where('ticket.available_seats', 21)
+            ->where('ticket.sold_out', true)
+            ->where('ticket.is_bookable', false));
+
+        $this->get(route('catalog.group'))->assertInertia(fn (Assert $page) => $page->where('tickets.data.0.sold_out', true));
+    }
+
+    public function test_unknown_catalog_regions_are_not_found(): void
+    {
+        $this->get('/group/antartika')->assertNotFound();
     }
 
     public function test_the_home_page_lists_every_airline_as_a_partner(): void
@@ -112,19 +243,6 @@ class CatalogTest extends TestCase
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('tickets.data', 1)
             ->where('tickets.data.0.id', $roomy->id));
-    }
-
-    public function test_umroh_packages_can_be_filtered_by_departure_airport_and_party_size(): void
-    {
-        $match = UmrohPackage::factory()->create(['departure_airport_code' => 'SUB', 'total_seats' => 45]);
-        UmrohPackage::factory()->create(['departure_airport_code' => 'CGK', 'total_seats' => 45]);
-        UmrohPackage::factory()->create(['departure_airport_code' => 'SUB', 'total_seats' => 2]);
-
-        $response = $this->get('/paket-umroh?origin=sub&pilgrims=4');
-
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('packages.data', 1)
-            ->where('packages.data.0.id', $match->id));
     }
 
     public function test_tickets_can_be_filtered_by_route_and_month(): void
@@ -240,83 +358,27 @@ class CatalogTest extends TestCase
     public function test_public_product_detail_routes_use_slugs_instead_of_numeric_ids(): void
     {
         $ticket = FlightTicket::factory()->create();
-        $package = UmrohPackage::factory()->create();
 
         $this->get("/tiket-pesawat/{$ticket->slug}")->assertOk();
-        $this->get("/paket-umroh/{$package->slug}")->assertOk();
-
         $this->get("/tiket-pesawat/{$ticket->id}")->assertNotFound();
-        $this->get("/paket-umroh/{$package->id}")->assertNotFound();
     }
 
-    public function test_flight_ticket_slugs_are_opaque_and_umroh_package_slugs_remain_unique(): void
+    public function test_flight_ticket_slugs_are_opaque(): void
     {
         $ticket = FlightTicket::factory()->create(['pnr' => 'DUP 123']);
         $duplicateTicket = FlightTicket::factory()
             ->for($ticket->airline)
             ->create(['pnr' => 'DUP-123']);
-        $package = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR 01']);
-        $duplicatePackage = UmrohPackage::factory()->create(['name' => 'Paket Umroh', 'code' => 'UMR-01']);
 
         $this->assertNotSame($ticket->slug, $duplicateTicket->slug);
         $this->assertStringNotContainsString('dup-123', strtolower($ticket->slug));
         $this->assertStringNotContainsString('dup-123', strtolower($duplicateTicket->slug));
-        $this->assertSame("{$package->slug}-2", $duplicatePackage->slug);
     }
 
-    public function test_hidden_tickets_and_packages_are_not_found(): void
+    public function test_hidden_tickets_are_not_found(): void
     {
         $ticket = FlightTicket::factory()->inactive()->create();
-        $package = UmrohPackage::factory()->create(['status' => 'inactive']);
 
         $this->get("/tiket-pesawat/{$ticket->slug}")->assertNotFound();
-        $this->get("/paket-umroh/{$package->slug}")->assertNotFound();
-    }
-
-    public function test_umroh_packages_only_offer_priced_room_types(): void
-    {
-        $package = UmrohPackage::factory()->create(['price_triple' => null, 'includes' => 'Tiket PP; Visa ;Hotel']);
-
-        $response = $this->get("/paket-umroh/{$package->slug}");
-
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('umrohPackage.slug', $package->slug)
-            ->component('UmrohPackages/Show')
-            ->where('umrohPackage.room_prices.0.value', 'quad')
-            ->where('umrohPackage.room_prices.1.value', 'double')
-            ->has('umrohPackage.room_prices', 2)
-            ->where('umrohPackage.includes', ['Tiket PP', 'Visa', 'Hotel']));
-    }
-
-    public function test_umroh_package_detail_shows_photo_description_and_numbered_itinerary(): void
-    {
-        $package = UmrohPackage::factory()->create([
-            'image_path' => 'umroh-packages/kaaba.jpg',
-            'description' => 'Program umroh bersama muthawwif berpengalaman.',
-            'itinerary' => [
-                ['title' => 'Berangkat dari Jakarta', 'description' => 'Kumpul di bandara.'],
-                ['title' => '', 'description' => 'Item tanpa judul diabaikan.'],
-                ['title' => 'Umroh pertama', 'description' => null],
-            ],
-        ]);
-
-        $response = $this->get("/paket-umroh/{$package->slug}");
-
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('umrohPackage.image_url', Storage::disk('public')->url('umroh-packages/kaaba.jpg'))
-            ->where('umrohPackage.description', 'Program umroh bersama muthawwif berpengalaman.')
-            ->where('umrohPackage.itinerary', [
-                ['day' => 1, 'title' => 'Berangkat dari Jakarta', 'description' => 'Kumpul di bandara.'],
-                ['day' => 2, 'title' => 'Umroh pertama', 'description' => null],
-            ]));
-    }
-
-    public function test_umroh_packages_without_a_photo_use_a_default_holy_city_photo(): void
-    {
-        $package = UmrohPackage::factory()->create();
-
-        $this->get("/paket-umroh/{$package->slug}")->assertInertia(fn (Assert $page) => $page
-            ->where('umrohPackage.image_url', fn (string $url): bool => str_contains($url, '/images/umroh/'))
-            ->where('umrohPackage.itinerary', []));
     }
 }

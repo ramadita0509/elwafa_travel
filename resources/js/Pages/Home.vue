@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PartnerAirlines from '@/Components/PartnerAirlines.vue';
@@ -8,20 +8,27 @@ import FlightSearchForm from '@/Components/FlightSearchForm.vue';
 import FlightTicketCard from '@/Components/FlightTicketCard.vue';
 import InputError from '@/Components/InputError.vue';
 import PopularDestinationCard from '@/Components/PopularDestinationCard.vue';
-import UmrohPackageCard from '@/Components/UmrohPackageCard.vue';
-import UmrohSearchForm from '@/Components/UmrohSearchForm.vue';
 
 const props = defineProps({
     selectedMonth: String,
     flightTickets: Object,
     popularDestinations: Array,
-    umrohPackages: Object,
     partners: Array,
     searchOptions: Object,
-    umrohSearchOptions: Object,
+    catalogRegions: Object,
 });
 
 const tab = ref('tiket');
+const catalogSearch = reactive({ region: '', pax: '' });
+const searchCatalog = () => {
+    const paxKey = tab.value === 'group' ? 'passengers' : 'pax';
+    const params = { ...(catalogSearch.region ? { slug: catalogSearch.region } : {}), ...(Number(catalogSearch.pax) > 0 ? { [paxKey]: Number(catalogSearch.pax) } : {}) };
+    router.get(route(tab.value === 'group' ? 'catalog.group' : 'catalog.paket-la', params));
+};
+const pickTab = (value) => {
+    tab.value = value;
+    catalogSearch.region = '';
+};
 const loadingMonth = ref(null);
 
 const pickMonth = (month) => {
@@ -44,8 +51,8 @@ const promises = [
 ];
 
 const steps = [
-    { title: 'Pilih jadwal', text: 'Cari tiket atau paket umroh berdasarkan bulan dan rute.' },
-    { title: 'Isi data penumpang', text: 'Nama sesuai paspor. Seat langsung ditahan untuk Anda.' },
+    { title: 'Pilih jadwal', text: 'Cari tiket group, paket LA, atau visa sesuai rombongan Anda.' },
+    { title: 'Isi data perwakilan', text: 'Cukup 1 orang perwakilan untuk seluruh jamaah. Seat langsung ditahan.' },
     { title: 'Transfer & upload bukti', text: 'Transfer sesuai nominal sebelum batas waktu, lalu upload buktinya.' },
     { title: 'Booking dikonfirmasi', text: 'Admin memverifikasi pembayaran dan menghubungi Anda via WhatsApp.' },
 ];
@@ -56,12 +63,12 @@ const tabClass = (active) => active
 </script>
 
 <template>
-    <AppLayout title="Tiket Pesawat & Paket Umroh">
+    <AppLayout title="Tiket Pesawat, Tiket Group & Paket LA">
         <section class="relative isolate overflow-hidden bg-brand-950 text-white">
-            <img src="/images/umroh/makkah.jpg" alt="" class="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover opacity-60 md:w-[62%]" />
+            <img src="/images/umroh/makkah.jpg" alt="" class="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-[60%_60%] opacity-60 md:w-[62%]" />
             <div class="absolute inset-0 -z-10 bg-gradient-to-r from-brand-950 via-brand-950/90 to-brand-900/30 md:via-brand-950/80" aria-hidden="true"></div>
             <div class="bg-star-pattern absolute inset-0 -z-10 [mask-image:linear-gradient(to_right,black,transparent_75%)]" aria-hidden="true"></div>
-            <div class="absolute -bottom-40 -left-24 -z-10 size-[520px] rounded-full bg-gold-500/40 blur-[120px]" aria-hidden="true"></div>
+            <div class="absolute -bottom-48 -left-32 -z-10 size-[420px] rounded-full bg-gold-500/20 blur-[120px]" aria-hidden="true"></div>
             <div class="absolute -right-20 -top-32 -z-10 size-[380px] rounded-full bg-brand-500/40 blur-[110px]" aria-hidden="true"></div>
 
             <svg class="pointer-events-none absolute bottom-24 right-[8%] -z-10 hidden h-40 w-[440px] lg:block" viewBox="0 0 440 160" fill="none" aria-hidden="true">
@@ -74,8 +81,8 @@ const tabClass = (active) => active
                     <span class="size-1.5 rounded-full bg-gold-400"></span>
                     Your Ticketing Solution
                 </span>
-                <h1 class="text-4xl font-extrabold leading-tight sm:text-5xl lg:whitespace-nowrap">
-                    Tiket Pesawat & Paket Umroh
+                <h1 class="text-4xl font-extrabold leading-tight text-gold-300 sm:text-5xl lg:whitespace-nowrap">
+                    Tiket Pesawat Lengkap
                 </h1>
                 <p class="max-w-[520px] text-lg leading-relaxed text-white/80">Pilih jadwal, booking, bayar via transfer.</p>
             </div>
@@ -86,11 +93,27 @@ const tabClass = (active) => active
         <div class="relative z-10 mx-auto -mt-16 max-w-[1200px] px-6">
             <div class="rounded-[18px] bg-white px-6 pb-6 pt-2 shadow-[0_16px_40px_rgba(7,31,74,0.16)]">
                 <div role="tablist" aria-label="Jenis produk" class="mb-5 flex gap-2 border-b border-ink-200">
-                    <button type="button" role="tab" :aria-selected="tab === 'tiket'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'tiket')" @click="tab = 'tiket'">Tiket Pesawat</button>
-                    <button type="button" role="tab" :aria-selected="tab === 'umroh'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'umroh')" @click="tab = 'umroh'">Paket Umroh</button>
+                    <button type="button" role="tab" :aria-selected="tab === 'tiket'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'tiket')" @click="pickTab('tiket')">Tiket Pesawat</button>
+                    <button type="button" role="tab" :aria-selected="tab === 'group'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'group')" @click="pickTab('group')">Tiket Group</button>
+                    <button type="button" role="tab" :aria-selected="tab === 'paket-la'" class="border-b-[3px] px-3 py-4 text-[15px]" :class="tabClass(tab === 'paket-la')" @click="pickTab('paket-la')">Paket LA</button>
                 </div>
                 <FlightSearchForm v-if="tab === 'tiket'" :options="searchOptions" />
-                <UmrohSearchForm v-else :options="umrohSearchOptions" />
+                <form v-else class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" @submit.prevent="searchCatalog">
+                    <label class="block">
+                        <span class="text-sm font-semibold text-ink-500">Tujuan</span>
+                        <select v-model="catalogSearch.region" class="mt-1.5 w-full rounded-xl border-ink-200 py-3 font-semibold text-ink-900 focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">Semua tujuan</option>
+                            <option v-for="(name, slug) in catalogRegions[tab]" :key="slug" :value="slug">{{ name }}</option>
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="text-sm font-semibold text-ink-500">Jumlah pax</span>
+                        <input v-model="catalogSearch.pax" type="number" inputmode="numeric" min="1" max="500" placeholder="Semua — tulis jumlah pax" class="mt-1.5 w-full rounded-xl border-ink-200 py-3 font-semibold text-ink-900 placeholder:font-normal placeholder:text-ink-400 focus:border-brand-500 focus:ring-brand-500">
+                    </label>
+                    <button type="submit" class="rounded-xl bg-brand-800 px-8 py-3.5 font-bold text-white transition hover:bg-brand-900">
+                        Cari {{ tab === 'group' ? 'Tiket Group' : 'Paket LA' }}
+                    </button>
+                </form>
             </div>
         </div>
 
@@ -148,39 +171,20 @@ const tabClass = (active) => active
         <section id="destinasi-populer" class="mx-auto max-w-[1200px] px-6 pt-[72px]">
             <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Dari Indonesia</p>
+                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Paket LA</p>
                     <h2 class="text-3xl font-extrabold text-brand-900">Destinasi populer</h2>
                 </div>
-                <Link :href="route('flight-tickets.index')" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
-                    Semua tiket
+                <Link :href="route('catalog.paket-la')" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
+                    Semua paket LA
                     <svg class="size-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </Link>
             </div>
-            <CardCarousel v-if="popularDestinations.length" :items="popularDestinations" item-key="code" label="Destinasi populer">
+            <CardCarousel v-if="popularDestinations.length" :items="popularDestinations" item-key="slug" label="Destinasi populer">
                 <template #default="{ item }">
                     <PopularDestinationCard :destination="item" />
                 </template>
             </CardCarousel>
-            <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Belum ada tiket yang tersedia.</p>
-        </section>
-
-        <section id="paket-umroh" class="mx-auto max-w-[1200px] px-6 pt-[72px]">
-            <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p class="mb-1 text-xs font-extrabold uppercase tracking-[0.12em] text-gold-600">Tiket, visa &amp; hotel</p>
-                    <h2 class="text-3xl font-extrabold text-brand-900">Paket umroh</h2>
-                </div>
-                <Link :href="route('umroh-packages.index')" class="group inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:text-brand-900">
-                    Lihat semua paket
-                    <svg class="size-4 transition group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </Link>
-            </div>
-            <CardCarousel v-if="umrohPackages.data.length" :items="umrohPackages.data" label="Daftar paket umroh">
-                <template #default="{ item }">
-                    <UmrohPackageCard :umroh-package="item" class="w-full" />
-                </template>
-            </CardCarousel>
-            <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Paket umroh berikutnya segera hadir.</p>
+            <p v-else class="rounded-2xl border border-dashed border-ink-300 bg-white p-10 text-center text-ink-500">Belum ada paket LA.</p>
         </section>
 
         <PartnerAirlines :partners="partners" />

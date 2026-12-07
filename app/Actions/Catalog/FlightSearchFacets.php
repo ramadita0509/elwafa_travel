@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  */
 class FlightSearchFacets
 {
-    public const array BASE_FILTERS = ['origin', 'destination', 'month', 'date_from', 'date_to', 'passengers'];
+    public const array BASE_FILTERS = ['origin', 'destination', 'month', 'date_from', 'date_to', 'passengers', 'group', 'region'];
 
     /**
      * @param  array<string, mixed>  $filters
@@ -21,7 +21,7 @@ class FlightSearchFacets
     public function handle(array $filters): array
     {
         /** @var Collection<int, FlightTicket> $tickets */
-        $tickets = FlightTicket::bookable()
+        $tickets = FlightTicket::searchable()
             ->matchingSearch(array_intersect_key($filters, array_flip(self::BASE_FILTERS)))
             ->with('airline')
             ->get(['id', 'airline_id', 'departure_date', 'price_adult']);

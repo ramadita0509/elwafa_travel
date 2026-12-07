@@ -15,7 +15,7 @@ class CompanyController extends Controller
         $whatsapp = config('elwafa.whatsapp');
 
         return response()->json(['data' => [
-            'name' => 'Elwafa Tour & Travel',
+            'name' => 'Elwafa Travel',
             'whatsapp' => $whatsapp,
             'whatsapp_url' => $this->whatsappUrl($whatsapp),
             'email' => config('elwafa.email'),

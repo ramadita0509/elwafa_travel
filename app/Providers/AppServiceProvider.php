@@ -4,10 +4,10 @@ namespace App\Providers;
 
 use App\Http\Controllers\Auth\AdminLogoutController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Models\CatalogProduct;
 use App\Models\Customer;
 use App\Models\CustomerPasskey;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Filament\Auth\Http\Controllers\LogoutController;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Relation::enforceMorphMap([
             'flight_ticket' => FlightTicket::class,
-            'umroh_package' => UmrohPackage::class,
+            'catalog_product' => CatalogProduct::class,
             'user' => User::class,
             'customer' => Customer::class,
         ]);
@@ -56,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
             ->greeting("Halo, {$notifiable->name}!")
             ->line('Terima kasih sudah mendaftar di El Wafa Travel. Klik tombol di bawah untuk memverifikasi alamat email Anda.')
             ->action('Verifikasi Email', $url)
-            ->line('Setelah email terverifikasi, Anda bisa memesan tiket pesawat dan paket umroh.')
+            ->line('Setelah email terverifikasi, Anda bisa memesan tiket pesawat, tiket group, dan paket LA.')
             ->line('Jika Anda tidak merasa mendaftar, abaikan email ini.')
             ->salutation('Salam, Tim El Wafa Travel'));
     }

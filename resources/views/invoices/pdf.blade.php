@@ -244,9 +244,6 @@
                             @endif
                             <div class="muted" style="margin-top: 4px;">
                                 {{ $booking->adult_count + $booking->child_count + $booking->infant_count }} penumpang
-                                @if ($booking->room_type)
-                                    · Kamar {{ $booking->room_type->getLabel() }}
-                                @endif
                             </div>
                         @endif
                     </td>
@@ -289,7 +286,7 @@
         <tr>
             <td style="width: 34%;">
                 <div class="label">Nama Perusahaan</div>
-                <div class="value">Elwafa Tour &amp; Travel</div>
+                <div class="value">Elwafa Travel</div>
             </td>
             <td style="width: 33%;">
                 <div class="label">Nomor Telepon</div>
@@ -308,6 +305,6 @@
         </tr>
     </table>
 
-    <div class="footer">Invoice ini diterbitkan secara elektronik oleh {{ $company['name'] ?: 'Elwafa Tour &amp; Travel' }}.</div>
+    <div class="footer">Invoice ini diterbitkan secara elektronik oleh {{ $company['name'] ?: 'Elwafa Travel' }}.</div>
 </body>
 </html>

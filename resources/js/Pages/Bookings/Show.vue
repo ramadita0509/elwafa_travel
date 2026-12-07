@@ -4,6 +4,8 @@ import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import BookingStatusBadge from '@/Components/BookingStatusBadge.vue';
 import CopyButton from '@/Components/CopyButton.vue';
+import FlightItinerary from '@/Components/FlightItinerary.vue';
+import TicketKindBadge from '@/Components/TicketKindBadge.vue';
 import InputError from '@/Components/InputError.vue';
 import { formatDate, formatDateShort, formatDateTime, formatRupiah } from '@/format';
 
@@ -251,25 +253,14 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                 <section class="rounded-2xl border border-ink-200 bg-white p-5 text-sm">
                     <h2 class="font-bold text-ink-900">Detail booking</h2>
                     <div v-if="booking.product" class="mt-3">
-                        <p class="font-semibold text-ink-900">{{ booking.product.title }}</p>
+                        <p class="font-semibold text-ink-900">
+                            {{ booking.product.title }}
+                            <span v-if="booking.product.sold_out" class="ms-1 rounded-full bg-red-100 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-red-700">Sold out</span>
+                        </p>
                         <p class="text-ink-500">{{ booking.product.subtitle }}</p>
-                        <div v-if="booking.product.type === 'flight_ticket'" class="mt-2 space-y-1 text-ink-600">
-                            <p>
-                                Pergi · {{ booking.product.departure_flight_number }} · {{ formatDateShort(booking.product.departure_date) }}
-                            </p>
-                            <p>
-                                Berangkat {{ booking.product.departure_time }} · Perkiraan tiba {{ booking.product.arrival_time }}
-                            </p>
-                            <p>Transit: {{ booking.product.transit || 'Langsung' }}</p>
-                            <template v-if="booking.product.return_date">
-                                <p class="pt-1">
-                                    Pulang · {{ booking.product.return_flight_number }} · {{ formatDateShort(booking.product.return_date) }}
-                                </p>
-                                <p>
-                                    Berangkat {{ booking.product.return_departure_time || '—' }} ·
-                                    Perkiraan tiba {{ booking.product.return_arrival_time || '—' }}
-                                </p>
-                            </template>
+                        <div v-if="booking.product.ticket" class="mt-3">
+                            <TicketKindBadge :ticket="booking.product.ticket" />
+                            <FlightItinerary :ticket="booking.product.ticket" class="mt-3" />
                         </div>
                         <p v-else-if="booking.product.departure_date" class="text-ink-500">
                             Berangkat {{ formatDateShort(booking.product.departure_date) }}
@@ -291,7 +282,6 @@ const inputClass = 'mt-1.5 block w-full rounded-[10px] border-ink-300 text-sm pl
                     </ul>
 
                     <dl class="mt-3 space-y-1.5 border-t border-ink-100 pt-3">
-                        <div v-if="booking.room_type" class="flex justify-between"><dt class="text-ink-500">Kamar</dt><dd class="font-semibold">{{ booking.room_type }}</dd></div>
                         <div class="flex justify-between"><dt class="text-ink-500">Harga</dt><dd>{{ formatRupiah(booking.total_price) }}</dd></div>
                         <div class="flex justify-between"><dt class="text-ink-500">Kode unik</dt><dd>{{ formatRupiah(booking.unique_code) }}</dd></div>
                         <div class="flex justify-between text-base"><dt class="font-semibold">Total transfer</dt><dd class="font-extrabold text-brand-700">{{ formatRupiah(booking.amount_due) }}</dd></div>

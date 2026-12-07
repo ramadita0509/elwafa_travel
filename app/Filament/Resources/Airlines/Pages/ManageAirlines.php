@@ -47,7 +47,6 @@ class ManageAirlines extends ManageRecords
             'Kode' => fn (Airline $record): string => $record->code,
             'Nama' => fn (Airline $record): string => $record->name,
             'Tiket' => fn (Airline $record): int => (int) $record->flight_tickets_count,
-            'Paket umroh' => fn (Airline $record): int => (int) $record->umroh_packages_count,
         ];
     }
 }

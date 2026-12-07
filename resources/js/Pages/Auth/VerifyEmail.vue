@@ -34,7 +34,7 @@ const verificationLinkSent = computed(() => props.status === 'verification-link-
                 Kami sudah mengirim link verifikasi ke
                 <strong v-if="email" class="text-ink-900">{{ email }}</strong>
                 <template v-else>email Anda</template>.
-                Klik link tersebut untuk mengaktifkan akun sebelum memesan tiket atau paket umroh.
+                Klik link tersebut untuk mengaktifkan akun sebelum memesan tiket atau paket LA.
             </p>
             <p class="mt-2 text-xs text-ink-500">Tidak ada di kotak masuk? Coba cek folder Spam atau Promosi.</p>
         </div>

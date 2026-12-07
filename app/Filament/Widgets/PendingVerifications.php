@@ -7,7 +7,6 @@ use App\Filament\Resources\Bookings\Actions\BookingActions;
 use App\Filament\Resources\Bookings\BookingResource;
 use App\Models\Booking;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -72,13 +71,12 @@ class PendingVerifications extends TableWidget
     }
 
     /**
-     * Departure date plus the PNR for flights or the room type for umroh.
+     * Departure date plus the PNR.
      */
     private static function scheduleDetail(Booking $record): string
     {
         return match (true) {
             $record->bookable instanceof FlightTicket => $record->bookable->departure_date->translatedFormat('j M Y')." · PNR {$record->bookable->pnr}",
-            $record->bookable instanceof UmrohPackage => $record->bookable->departure_date->translatedFormat('j M Y').' · Kamar '.($record->room_type?->getLabel() ?? '-'),
             default => '',
         };
     }

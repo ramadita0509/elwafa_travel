@@ -8,7 +8,6 @@ use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\DestinationController;
 use App\Http\Controllers\Api\V1\FlightTicketController;
 use App\Http\Controllers\Api\V1\PhotoCreditController;
-use App\Http\Controllers\Api\V1\UmrohPackageController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,8 +21,6 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
     Route::get('/flight-tickets/search-options', [FlightTicketController::class, 'searchOptions'])->name('flight-tickets.search-options');
     Route::get('/flight-tickets/facets', [FlightTicketController::class, 'facets'])->name('flight-tickets.facets');
     Route::get('/flight-tickets/{flightTicket:id}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
-    Route::get('/umroh-packages', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
-    Route::get('/umroh-packages/{umrohPackage:id}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
     Route::get('/bank-accounts', BankAccountController::class)->name('bank-accounts.index');
     Route::get('/destinations', DestinationController::class)->name('destinations.index');
     Route::get('/company', CompanyController::class)->name('company');
@@ -46,14 +43,13 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
         Route::middleware('verified')->group(function () {
             Route::post('/flight-tickets/{flightTicket:id}/bookings', [BookingController::class, 'storeFlight'])->name('flight-tickets.bookings.store');
-            Route::post('/umroh-packages/{umrohPackage:id}/bookings', [BookingController::class, 'storeUmroh'])->name('umroh-packages.bookings.store');
             Route::post('/bookings/{booking:code}/payment-proofs', [BookingController::class, 'storePaymentProof'])
                 ->middleware('throttle:payment-proofs')
                 ->name('bookings.payment-proofs.store');
         });
 
         Route::middleware('auth:sanctum')->group(function () {
-        Route::put('/profile', [ProfileController::class, 'update']);
+            Route::put('/profile', [ProfileController::class, 'update']);
         });
     });
 });

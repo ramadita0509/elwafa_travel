@@ -6,11 +6,9 @@ use App\Enums\TicketStatus;
 use App\Filament\Resources\BankAccounts\Pages\ManageBankAccounts;
 use App\Filament\Resources\Bookings\Pages\ListBookings;
 use App\Filament\Resources\FlightTickets\Pages\ListFlightTickets;
-use App\Filament\Resources\UmrohPackages\Pages\ListUmrohPackages;
 use App\Models\BankAccount;
 use App\Models\Booking;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -63,18 +61,6 @@ class AdminBulkActionsTest extends TestCase
 
         $this->assertSame(14_500_000, $untouched->fresh()->price_adult);
         $this->assertSame(TicketStatus::Active, $untouched->fresh()->status);
-    }
-
-    public function test_mass_edit_skips_packages_with_more_seats_booked_than_the_new_total(): void
-    {
-        $roomy = UmrohPackage::factory()->create(['total_seats' => 45, 'booked_seats' => 5]);
-        $busy = UmrohPackage::factory()->create(['total_seats' => 45, 'booked_seats' => 30]);
-
-        Livewire::test(ListUmrohPackages::class)
-            ->callTableBulkAction('massEdit', [$roomy, $busy], data: ['total_seats' => 20]);
-
-        $this->assertSame(20, $roomy->fresh()->total_seats);
-        $this->assertSame(45, $busy->fresh()->total_seats);
     }
 
     public function test_mass_edit_can_deactivate_bank_accounts(): void

@@ -2,29 +2,32 @@
 
 namespace App\Imports;
 
+use App\Actions\Catalog\CatalogListing;
 use App\Enums\CabinClass;
+use App\Enums\CatalogProductType;
 use App\Enums\ImportStatus;
 use App\Enums\TicketStatus;
 use App\Enums\TripType;
 use App\Models\Airline;
+use App\Models\CatalogProduct;
 use App\Models\FlightTicket;
 use App\Models\Import;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use Throwable;
 
 /**
- * Reads the "Tiket Pesawat" and "Paket Umroh" sheets of the import template,
+ * Reads the "Tiket Pesawat", "Tiket Group", "Paket LA" and "Visa" sheets of the import template,
  * validates every row, and creates or updates the matching records.
  *
- * Flight tickets are matched on PNR + airline, umroh packages on their code,
+ * Flight and group tickets are matched on PNR + airline, Paket LA and Visa products on name + destination,
  * so uploading the same file twice updates rather than duplicates.
  *
  * @phpstan-type RowResult array{
@@ -36,13 +39,29 @@ use Throwable;
  *     errors: list<string>,
  *     attributes: array<string, mixed>,
  * }
- * @phpstan-type Analysis array{flight_tickets: list<RowResult>, umroh_packages: list<RowResult>}
+ * @phpstan-type Analysis array{flight_tickets: list<RowResult>, group_tickets: list<RowResult>, paket_la: list<RowResult>, visa: list<RowResult>}
  */
 class InventorySpreadsheetImporter
 {
     public const string FLIGHT_TICKETS = 'flight_tickets';
 
-    public const string UMROH_PACKAGES = 'umroh_packages';
+    public const string GROUP_TICKETS = 'group_tickets';
+
+    public const string PAKET_LA = 'paket_la';
+
+    public const string VISA = 'visa';
+
+    /**
+     * Analysis key => sheet name in the template.
+     *
+     * @var array<string, string>
+     */
+    public const array SHEET_NAMES = [
+        self::FLIGHT_TICKETS => 'Tiket Pesawat',
+        self::GROUP_TICKETS => 'Tiket Group',
+        self::PAKET_LA => 'Paket LA',
+        self::VISA => 'Visa',
+    ];
 
     /**
      * Template header (lower case, without the required "*") => model attribute.
@@ -78,30 +97,49 @@ class InventorySpreadsheetImporter
     /**
      * @var array<string, string>
      */
-    private const array UMROH_PACKAGE_COLUMNS = [
-        'kode paket' => 'code',
-        'nama paket' => 'name',
-        'jumlah hari' => 'duration_days',
-        'tgl berangkat' => 'departure_date',
-        'tgl pulang' => 'return_date',
-        'maskapai' => 'airline',
-        'pnr' => 'pnr',
-        'bandara keberangkatan' => 'departure_airport_code',
-        'rute' => 'route',
-        'hotel makkah' => 'hotel_makkah',
-        'bintang makkah' => 'hotel_makkah_stars',
-        'hotel madinah' => 'hotel_madinah',
-        'bintang madinah' => 'hotel_madinah_stars',
-        'jumlah seat' => 'total_seats',
-        'harga quad (rp)' => 'price_quad',
-        'harga triple (rp)' => 'price_triple',
-        'harga double (rp)' => 'price_double',
-        'termasuk' => 'includes',
-        'tidak termasuk' => 'excludes',
-        'uang muka (rp)' => 'down_payment',
-        'batas pelunasan' => 'payment_deadline',
+    private const array GROUP_TICKET_COLUMNS = [
+        'wilayah' => 'group_region',
+        'minimal pax' => 'min_pax',
+    ] + self::FLIGHT_TICKET_COLUMNS;
+
+    /**
+     * @var array<string, string>
+     */
+    private const array PAKET_LA_COLUMNS = [
+        'nama paket' => 'title',
+        'tujuan' => 'region',
+        'keterangan singkat' => 'subtitle',
+        'badge' => 'badge',
+        'minimal pax' => 'min_pax',
+        'harga per pax (rp)' => 'price_per_pax',
+        'info singkat' => 'highlights',
+        'sudah termasuk' => 'includes',
+        'deskripsi' => 'description',
+        'urutan tampil' => 'sort_order',
         'status' => 'status',
-        'catatan' => 'notes',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const array VISA_COLUMNS = [
+        'nama visa' => 'title',
+        'negara' => 'region',
+        'keterangan singkat' => 'subtitle',
+        'badge' => 'badge',
+        'minimal pax' => 'min_pax',
+        'harga per pax (rp)' => 'price_per_pax',
+        'harga coret (rp)' => 'original_price',
+        'lama proses (hari)' => 'processing_days',
+        'masa berlaku' => 'validity',
+        'jenis visa' => 'visa_kind',
+        'butuh appointment' => 'needs_appointment',
+        'butuh paspor fisik' => 'needs_physical_passport',
+        'info singkat' => 'highlights',
+        'persyaratan dokumen' => 'includes',
+        'deskripsi' => 'description',
+        'urutan tampil' => 'sort_order',
+        'status' => 'status',
     ];
 
     /**
@@ -111,8 +149,6 @@ class InventorySpreadsheetImporter
      */
     private const array LABELS = [
         'pnr' => 'PNR',
-        'code' => 'Kode Paket',
-        'name' => 'Nama Paket',
         'airline_id' => 'Maskapai',
         'trip_type' => 'Tipe Perjalanan',
         'origin_code' => 'Asal',
@@ -135,19 +171,24 @@ class InventorySpreadsheetImporter
         'payment_deadline' => 'Batas Pelunasan',
         'status' => 'Status',
         'notes' => 'Catatan',
-        'duration_days' => 'Jumlah Hari',
-        'departure_airport_code' => 'Bandara Keberangkatan',
-        'route' => 'Rute',
-        'hotel_makkah' => 'Hotel Makkah',
-        'hotel_makkah_stars' => 'Bintang Makkah',
-        'hotel_madinah' => 'Hotel Madinah',
-        'hotel_madinah_stars' => 'Bintang Madinah',
-        'price_quad' => 'Harga Quad',
-        'price_triple' => 'Harga Triple',
-        'price_double' => 'Harga Double',
-        'includes' => 'Termasuk',
-        'excludes' => 'Tidak Termasuk',
-        'down_payment' => 'Uang Muka',
+        'group_region' => 'Wilayah',
+        'min_pax' => 'Minimal Pax',
+        'title' => 'Nama',
+        'region' => 'Tujuan',
+        'subtitle' => 'Keterangan Singkat',
+        'badge' => 'Badge',
+        'price_per_pax' => 'Harga per Pax',
+        'original_price' => 'Harga Coret',
+        'processing_days' => 'Lama Proses',
+        'validity' => 'Masa Berlaku',
+        'visa_kind' => 'Jenis Visa',
+        'needs_appointment' => 'Butuh Appointment',
+        'needs_physical_passport' => 'Butuh Paspor Fisik',
+        'highlights' => 'Info Singkat',
+        'includes' => 'Sudah Termasuk / Persyaratan',
+        'description' => 'Deskripsi',
+        'sort_order' => 'Urutan Tampil',
+        'is_active' => 'Status',
     ];
 
     /**
@@ -194,7 +235,7 @@ class InventorySpreadsheetImporter
                     if ($row['action'] === 'error') {
                         $counts['error']++;
                         $rowErrors[] = [
-                            'sheet' => $sheet === self::FLIGHT_TICKETS ? 'Tiket Pesawat' : 'Paket Umroh',
+                            'sheet' => self::SHEET_NAMES[$sheet],
                             'row' => $row['row'],
                             'key' => $row['key'],
                             'errors' => $row['errors'],
@@ -207,7 +248,7 @@ class InventorySpreadsheetImporter
                         continue;
                     }
 
-                    $this->persist($sheet, $row['attributes'] + ['import_id' => $import->id]);
+                    $this->persist($sheet, $row['attributes'], $import);
                     $counts[$row['action']]++;
                 }
             }
@@ -231,15 +272,18 @@ class InventorySpreadsheetImporter
     {
         $this->airlines = Airline::all();
 
-        $analysis = [self::FLIGHT_TICKETS => [], self::UMROH_PACKAGES => []];
+        $analysis = array_fill_keys(array_keys(self::SHEET_NAMES), []);
         $seenKeys = [];
 
-        foreach ($sheets[self::FLIGHT_TICKETS] ?? [] as $row) {
-            $analysis[self::FLIGHT_TICKETS][] = $this->analyzeFlightTicketRow($row['row'], $row['values'], $seenKeys, $lockExisting);
-        }
-
-        foreach ($sheets[self::UMROH_PACKAGES] ?? [] as $row) {
-            $analysis[self::UMROH_PACKAGES][] = $this->analyzeUmrohPackageRow($row['row'], $row['values'], $seenKeys, $lockExisting);
+        foreach (array_keys(self::SHEET_NAMES) as $sheet) {
+            foreach ($sheets[$sheet] ?? [] as $row) {
+                $analysis[$sheet][] = match ($sheet) {
+                    self::FLIGHT_TICKETS => $this->analyzeFlightTicketRow($row['row'], $row['values'], $seenKeys, $lockExisting, isGroup: false),
+                    self::GROUP_TICKETS => $this->analyzeFlightTicketRow($row['row'], $row['values'], $seenKeys, $lockExisting, isGroup: true),
+                    self::PAKET_LA => $this->analyzeCatalogRow(CatalogProductType::PaketLa, $row['row'], $row['values'], $seenKeys, $lockExisting),
+                    self::VISA => $this->analyzeCatalogRow(CatalogProductType::Visa, $row['row'], $row['values'], $seenKeys, $lockExisting),
+                };
+            }
         }
 
         return $analysis;
@@ -250,7 +294,7 @@ class InventorySpreadsheetImporter
      * @param  array<string, int>  $seenKeys
      * @return RowResult
      */
-    private function analyzeFlightTicketRow(int $rowNumber, array $values, array &$seenKeys, bool $lockExisting): array
+    private function analyzeFlightTicketRow(int $rowNumber, array $values, array &$seenKeys, bool $lockExisting, bool $isGroup): array
     {
         $errors = [];
         $read = $this->reader($values, $errors);
@@ -283,6 +327,8 @@ class InventorySpreadsheetImporter
             'payment_deadline' => $read('payment_deadline', 'Batas Pelunasan', 'date'),
             'status' => $read('status', 'Status', fn ($value): ?TicketStatus => $this->enum(TicketStatus::class, $value), required: true),
             'notes' => $read('notes', 'Catatan', 'text'),
+            'group_region' => $isGroup ? $read('group_region', 'Wilayah', fn ($value): ?string => $this->regionOption('group', $value), required: true) : null,
+            'min_pax' => $isGroup ? $read('min_pax', 'Minimal Pax', fn ($value): ?int => $this->paxTier($value), required: true) : null,
         ];
 
         if ($tripType === TripType::RoundTrip) {
@@ -315,7 +361,14 @@ class InventorySpreadsheetImporter
                 ->first();
         }
 
+        if ($existing !== null && $existing->isGroupTicket() !== $isGroup) {
+            $errors[] = $isGroup
+                ? 'PNR ini terdaftar sebagai tiket pesawat biasa, ubah lewat sheet "Tiket Pesawat"'
+                : 'PNR ini terdaftar sebagai Tiket Group, ubah lewat sheet "Tiket Group"';
+        }
+
         $summary = [
+            ...($isGroup ? ['Wilayah' => CatalogListing::REGIONS['group'][$attributes['group_region']] ?? '-', 'Min. Pax' => (string) ($attributes['min_pax'] ?? '-')] : []),
             'Maskapai' => $airline->name ?? '-',
             'Rute' => ($attributes['origin_code'] ?? '?').' → '.($attributes['destination_code'] ?? '?'),
             'Tgl Berangkat' => $attributes['departure_date']?->format('d/m/Y') ?? '-',
@@ -331,65 +384,72 @@ class InventorySpreadsheetImporter
      * @param  array<string, int>  $seenKeys
      * @return RowResult
      */
-    private function analyzeUmrohPackageRow(int $rowNumber, array $values, array &$seenKeys, bool $lockExisting): array
+    private function analyzeCatalogRow(CatalogProductType $type, int $rowNumber, array $values, array &$seenKeys, bool $lockExisting): array
     {
         $errors = [];
         $read = $this->reader($values, $errors);
+        $isVisa = $type === CatalogProductType::Visa;
 
-        $code = $read('code', 'Kode Paket', 'upper', required: true);
-        $airline = $this->resolveAirline($read('airline', 'Maskapai', 'text', required: true), $errors);
+        $title = $read('title', $isVisa ? 'Nama Visa' : 'Nama Paket', 'text', required: true);
+        $region = $isVisa
+            ? $read('region', 'Negara', fn ($value): ?string => $this->countrySlug($value), required: true)
+            : $read('region', 'Tujuan', fn ($value): ?string => $this->regionOption($type->value, $value), required: true);
 
         $attributes = [
-            'code' => $code,
-            'name' => $read('name', 'Nama Paket', 'text', required: true),
-            'duration_days' => $read('duration_days', 'Jumlah Hari', 'integer', required: true),
-            'departure_date' => $read('departure_date', 'Tgl Berangkat', 'date', required: true),
-            'return_date' => $read('return_date', 'Tgl Pulang', 'date', required: true),
-            'airline_id' => $airline?->id,
-            'pnr' => $read('pnr', 'PNR', 'upper'),
-            'departure_airport_code' => $read('departure_airport_code', 'Bandara Keberangkatan', fn ($value): ?string => $this->airportCode($value), required: true),
-            'route' => $read('route', 'Rute', 'upper'),
-            'hotel_makkah' => $read('hotel_makkah', 'Hotel Makkah', 'text'),
-            'hotel_makkah_stars' => $read('hotel_makkah_stars', 'Bintang Makkah', fn ($value): ?int => $this->stars($value)),
-            'hotel_madinah' => $read('hotel_madinah', 'Hotel Madinah', 'text'),
-            'hotel_madinah_stars' => $read('hotel_madinah_stars', 'Bintang Madinah', fn ($value): ?int => $this->stars($value)),
-            'total_seats' => $read('total_seats', 'Jumlah Seat', 'integer', required: true),
-            'price_quad' => $read('price_quad', 'Harga Quad', 'integer', required: true),
-            'price_triple' => $read('price_triple', 'Harga Triple', 'integer'),
-            'price_double' => $read('price_double', 'Harga Double', 'integer'),
-            'includes' => $read('includes', 'Termasuk', 'text'),
-            'excludes' => $read('excludes', 'Tidak Termasuk', 'text'),
-            'down_payment' => $read('down_payment', 'Uang Muka', 'integer'),
-            'payment_deadline' => $read('payment_deadline', 'Batas Pelunasan', 'date'),
-            'status' => $read('status', 'Status', fn ($value): ?TicketStatus => $this->enum(TicketStatus::class, $value), required: true),
-            'notes' => $read('notes', 'Catatan', 'text'),
+            'type' => $type,
+            'title' => $title,
+            'region' => $region,
+            'subtitle' => $read('subtitle', 'Keterangan Singkat', 'text'),
+            'badge' => $read('badge', 'Badge', 'text'),
+            'min_pax' => $read('min_pax', 'Minimal Pax', fn ($value): ?int => $this->paxTier($value), required: true),
+            'price_per_pax' => $read('price_per_pax', 'Harga per Pax', 'integer', required: true),
+            'highlights' => $read('highlights', 'Info Singkat', 'list'),
+            'includes' => $read('includes', $isVisa ? 'Persyaratan Dokumen' : 'Sudah Termasuk', 'list'),
+            'description' => $read('description', 'Deskripsi', 'paragraph'),
+            'sort_order' => $read('sort_order', 'Urutan Tampil', 'integer') ?? 0,
+            'is_active' => $read('status', 'Status', fn ($value): ?bool => $this->isActive($value), required: true),
         ];
 
-        $this->checkMaxLength($attributes, ['code' => 50, 'pnr' => 10, 'name' => 255, 'route' => 255, 'hotel_makkah' => 255, 'hotel_madinah' => 255], $errors);
+        if ($isVisa) {
+            $attributes += [
+                'original_price' => $read('original_price', 'Harga Coret', 'integer'),
+                'processing_days' => $read('processing_days', 'Lama Proses', 'integer', required: true),
+                'validity' => $read('validity', 'Masa Berlaku', 'text', required: true),
+                'visa_kind' => $read('visa_kind', 'Jenis Visa', fn ($value): ?string => $this->visaKind($value), required: true),
+                'needs_appointment' => $read('needs_appointment', 'Butuh Appointment', 'boolean') ?? false,
+                'needs_physical_passport' => $read('needs_physical_passport', 'Butuh Paspor Fisik', 'boolean') ?? false,
+            ];
 
-        $this->checkDateOrder($attributes['departure_date'], $attributes['return_date'], $errors);
-        $this->checkPositive($attributes['duration_days'], 'Jumlah Hari', $errors);
-        $this->checkPositive($attributes['total_seats'], 'Jumlah Seat', $errors);
-        $this->checkPositive($attributes['price_quad'], 'Harga Quad', $errors);
+            $this->checkPositive($attributes['processing_days'], 'Lama Proses', $errors);
+            $this->checkPositive($attributes['original_price'], 'Harga Coret', $errors);
+        }
 
+        $this->checkPositive($attributes['price_per_pax'], 'Harga per Pax', $errors);
+        $this->checkMaxLength($attributes, ['title' => 255, 'subtitle' => 255, 'badge' => 30, 'region' => 50, 'validity' => 50], $errors);
+
+        $regionName = $region === null ? null : (CatalogListing::REGIONS[$type->value][$region] ?? Str::headline($region));
+        $key = $title !== null && $regionName !== null ? "{$title} / {$regionName}" : ($title ?? '(kosong)');
         $existing = null;
 
-        if ($code !== null) {
-            $this->checkDuplicate("package:{$code}", $rowNumber, $seenKeys, $errors);
-            $existing = UmrohPackage::where('code', $code)
+        if ($title !== null && $region !== null) {
+            $this->checkDuplicate("{$type->value}:{$region}:".mb_strtolower($title), $rowNumber, $seenKeys, $errors);
+            $existing = CatalogProduct::where('type', $type)->where('region', $region)->where('title', $title)
                 ->when($lockExisting, fn ($query) => $query->lockForUpdate())
                 ->first();
         }
 
         $summary = [
-            'Nama' => $attributes['name'] ?? '-',
-            'Maskapai' => $airline->name ?? '-',
-            'Tgl Berangkat' => $attributes['departure_date']?->format('d/m/Y') ?? '-',
-            'Seat' => (string) ($attributes['total_seats'] ?? '-'),
-            'Harga' => $this->money($attributes['price_quad']),
+            $isVisa ? 'Negara' : 'Tujuan' => $regionName ?? '-',
+            'Min. Pax' => (string) ($attributes['min_pax'] ?? '-'),
+            'Harga /pax' => $this->money($attributes['price_per_pax']),
+            'Status' => match ($attributes['is_active']) {
+                true => 'Aktif',
+                false => 'Nonaktif',
+                default => '-',
+            },
         ];
 
-        return $this->result($rowNumber, $code ?? '(kosong)', $summary, $attributes, $errors, $existing ?? new UmrohPackage);
+        return $this->result($rowNumber, $key, $summary, $attributes, $errors, $existing ?? new CatalogProduct);
     }
 
     /**
@@ -400,11 +460,11 @@ class InventorySpreadsheetImporter
      * @param  list<string>  $errors
      * @return RowResult
      */
-    private function result(int $rowNumber, string $key, array $summary, array $attributes, array $errors, FlightTicket|UmrohPackage $model): array
+    private function result(int $rowNumber, string $key, array $summary, array $attributes, array $errors, FlightTicket|CatalogProduct $model): array
     {
         $changes = [];
 
-        if ($errors === [] && $model->exists && $attributes['total_seats'] < $model->booked_seats) {
+        if ($errors === [] && $model instanceof FlightTicket && $model->exists && $attributes['total_seats'] < $model->booked_seats) {
             $errors[] = "Jumlah Seat ({$attributes['total_seats']}) lebih kecil dari seat yang sudah terbooking ({$model->booked_seats})";
         }
 
@@ -435,16 +495,19 @@ class InventorySpreadsheetImporter
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function persist(string $sheet, array $attributes): Model
+    private function persist(string $sheet, array $attributes, Import $import): Model
     {
-        if ($sheet === self::FLIGHT_TICKETS) {
+        if ($sheet === self::FLIGHT_TICKETS || $sheet === self::GROUP_TICKETS) {
             return FlightTicket::updateOrCreate(
                 ['pnr' => $attributes['pnr'], 'airline_id' => $attributes['airline_id']],
-                $attributes,
+                $attributes + ['import_id' => $import->id],
             );
         }
 
-        return UmrohPackage::updateOrCreate(['code' => $attributes['code']], $attributes);
+        return CatalogProduct::updateOrCreate(
+            ['type' => $attributes['type'], 'region' => $attributes['region'], 'title' => $attributes['title']],
+            $attributes,
+        );
     }
 
     /**
@@ -511,6 +574,86 @@ class InventorySpreadsheetImporter
             ?? throw new InvalidSpreadsheetValue('"'.$text.'" tidak dikenal, pilih: '.implode(' / ', array_map(fn ($case): string => $case->getLabel(), $enum::cases())));
     }
 
+    /**
+     * Resolve a fixed destination (label or slug) to its slug, e.g. "Abu Dhabi - Dubai" => "abu-dhabi-dubai".
+     */
+    private function regionOption(string $catalog, mixed $value): ?string
+    {
+        $text = $this->parser->text($value);
+
+        if ($text === null) {
+            return null;
+        }
+
+        $needle = mb_strtolower($text);
+
+        foreach (CatalogListing::REGIONS[$catalog] as $slug => $label) {
+            if ($needle === $slug || $needle === mb_strtolower($label)) {
+                return $slug;
+            }
+        }
+
+        throw new InvalidSpreadsheetValue("\"{$text}\" tidak dikenal, pilih: ".implode(' / ', CatalogListing::REGIONS[$catalog]));
+    }
+
+    /**
+     * Visa countries are free text; store them as the slug the booking form uses, e.g. "Korea Selatan" => "korea-selatan".
+     */
+    private function countrySlug(mixed $value): ?string
+    {
+        $text = $this->parser->text($value);
+
+        if ($text === null) {
+            return null;
+        }
+
+        $slug = Str::slug($text);
+
+        if ($slug === '') {
+            throw new InvalidSpreadsheetValue("\"{$text}\" bukan nama negara yang valid");
+        }
+
+        return $slug;
+    }
+
+    private function paxTier(mixed $value): ?int
+    {
+        $pax = $this->parser->integer($value);
+
+        if ($pax !== null && ! in_array($pax, CatalogListing::PAX_TIERS, true)) {
+            throw new InvalidSpreadsheetValue("{$pax} tidak tersedia, pilih: ".implode(' / ', CatalogListing::PAX_TIERS));
+        }
+
+        return $pax;
+    }
+
+    private function visaKind(mixed $value): ?string
+    {
+        $text = $this->parser->text($value);
+
+        if ($text === null) {
+            return null;
+        }
+
+        foreach (CatalogProduct::VISA_KINDS as $kind) {
+            if (mb_strtolower($text) === mb_strtolower($kind)) {
+                return $kind;
+            }
+        }
+
+        throw new InvalidSpreadsheetValue("\"{$text}\" tidak dikenal, pilih: ".implode(' / ', CatalogProduct::VISA_KINDS));
+    }
+
+    /**
+     * Products have no status column of their own; "Aktif" / "Nonaktif" maps to the is_active flag.
+     */
+    private function isActive(mixed $value): ?bool
+    {
+        $status = $this->enum(TicketStatus::class, $value);
+
+        return $status === null ? null : $status === TicketStatus::Active;
+    }
+
     private function airportCode(mixed $value): ?string
     {
         $code = $this->parser->upper($value);
@@ -520,17 +663,6 @@ class InventorySpreadsheetImporter
         }
 
         return $code;
-    }
-
-    private function stars(mixed $value): ?int
-    {
-        $stars = $this->parser->integer($value);
-
-        if ($stars !== null && ($stars < 1 || $stars > 5)) {
-            throw new InvalidSpreadsheetValue('harus 1 sampai 5');
-        }
-
-        return $stars;
     }
 
     /**
@@ -561,7 +693,7 @@ class InventorySpreadsheetImporter
     private function checkMaxLength(array $attributes, array $limits, array &$errors): void
     {
         foreach ($limits as $attribute => $limit) {
-            if (is_string($attributes[$attribute]) && mb_strlen($attributes[$attribute]) > $limit) {
+            if (is_string($attributes[$attribute] ?? null) && mb_strlen($attributes[$attribute]) > $limit) {
                 $errors[] = (self::LABELS[$attribute] ?? $attribute)." maksimal {$limit} karakter";
             }
         }
@@ -616,9 +748,14 @@ class InventorySpreadsheetImporter
             $rows = $worksheet->toArray(null, true, false, false);
             $headers = array_map(fn (mixed $header): string => $this->normalizeHeader($header), $rows[0] ?? []);
 
+            $isTicketSheet = in_array('pnr', $headers, true) && in_array('tipe perjalanan', $headers, true);
+            $isCatalogSheet = in_array('harga per pax (rp)', $headers, true);
+
             $type = match (true) {
-                in_array('kode paket', $headers, true) => self::UMROH_PACKAGES,
-                in_array('pnr', $headers, true) && in_array('tipe perjalanan', $headers, true) => self::FLIGHT_TICKETS,
+                $isTicketSheet && in_array('wilayah', $headers, true) => self::GROUP_TICKETS,
+                $isTicketSheet => self::FLIGHT_TICKETS,
+                $isCatalogSheet && in_array('nama visa', $headers, true) => self::VISA,
+                $isCatalogSheet && in_array('nama paket', $headers, true) => self::PAKET_LA,
                 default => null,
             };
 
@@ -628,8 +765,13 @@ class InventorySpreadsheetImporter
 
             $foundKnownSheet = true;
 
-            $columns = $type === self::FLIGHT_TICKETS ? self::FLIGHT_TICKET_COLUMNS : self::UMROH_PACKAGE_COLUMNS;
-            $keyColumn = $type === self::FLIGHT_TICKETS ? 'pnr' : 'code';
+            $columns = match ($type) {
+                self::FLIGHT_TICKETS => self::FLIGHT_TICKET_COLUMNS,
+                self::GROUP_TICKETS => self::GROUP_TICKET_COLUMNS,
+                self::PAKET_LA => self::PAKET_LA_COLUMNS,
+                self::VISA => self::VISA_COLUMNS,
+            };
+            $keyColumn = $isTicketSheet ? 'pnr' : 'title';
 
             foreach (array_slice($rows, 1, null, true) as $index => $cells) {
                 $values = [];
@@ -649,7 +791,7 @@ class InventorySpreadsheetImporter
         }
 
         if (! $foundKnownSheet) {
-            throw new InvalidSpreadsheetValue('Sheet "Tiket Pesawat" atau "Paket Umroh" tidak ditemukan. Gunakan template import yang disediakan');
+            throw new InvalidSpreadsheetValue('Sheet "Tiket Pesawat", "Tiket Group", "Paket LA" atau "Visa" tidak ditemukan. Gunakan template import yang disediakan');
         }
 
         return $sheets;
@@ -677,7 +819,7 @@ class InventorySpreadsheetImporter
     }
 
     /**
-     * The template ships with example rows whose key starts with "CONTOH"; never import them.
+     * The template ships with example rows whose PNR or name starts with "CONTOH"; never import them.
      */
     private function isExampleRow(mixed $key): bool
     {

@@ -9,7 +9,6 @@ use App\Filament\Resources\Bookings\Pages\ListBookings;
 use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\FlightTickets\Pages\ListFlightTickets;
 use App\Filament\Resources\Invoices\Pages\ListInvoices;
-use App\Filament\Resources\UmrohPackages\Pages\ListUmrohPackages;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Airline;
 use App\Models\Airport;
@@ -18,7 +17,6 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\FlightTicket;
 use App\Models\Invoice;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -145,7 +143,6 @@ class AdminTableExportTest extends TestCase
             'bandara' => [ManageAirports::class, Airport::class],
             'rekening bank' => [ManageBankAccounts::class, BankAccount::class],
             'tiket pesawat' => [ListFlightTickets::class, FlightTicket::class],
-            'paket umroh' => [ListUmrohPackages::class, UmrohPackage::class],
         ];
     }
 

@@ -7,7 +7,6 @@ use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Customer;
 use App\Models\FlightTicket;
-use App\Models\UmrohPackage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -80,14 +79,15 @@ class AdminPanelAccessTest extends TestCase
             'dashboard' => ['/admin'],
             'tiket pesawat' => ['/admin/flight-tickets'],
             'tambah tiket' => ['/admin/flight-tickets/create'],
-            'paket umroh' => ['/admin/umroh-packages'],
-            'tambah paket' => ['/admin/umroh-packages/create'],
             'pesanan' => ['/admin/bookings'],
             'pelanggan' => ['/admin/customers'],
             'import' => ['/admin/import-inventory'],
             'rekening bank' => ['/admin/bank-accounts'],
             'maskapai' => ['/admin/airlines'],
             'bandara' => ['/admin/airports'],
+            'tiket group' => ['/admin/group-tickets'],
+            'paket la' => ['/admin/paket-la-packages'],
+            'visa' => ['/admin/visa-products'],
         ];
     }
 
@@ -103,18 +103,13 @@ class AdminPanelAccessTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $ticket = FlightTicket::factory()->create();
-        $package = UmrohPackage::factory()->create();
 
         $ticketEditUrl = route('filament.admin.resources.flight-tickets.edit', $ticket);
-        $packageEditUrl = route('filament.admin.resources.umroh-packages.edit', $package);
 
         $this->assertStringContainsString("/admin/flight-tickets/{$ticket->slug}/edit", $ticketEditUrl);
-        $this->assertStringContainsString("/admin/umroh-packages/{$package->slug}/edit", $packageEditUrl);
 
         $this->actingAs($admin, 'admin')->get($ticketEditUrl)->assertOk();
-        $this->get($packageEditUrl)->assertOk();
         $this->get("/admin/flight-tickets/{$ticket->id}/edit")->assertNotFound();
-        $this->get("/admin/umroh-packages/{$package->id}/edit")->assertNotFound();
     }
 
     public function test_only_super_admins_can_manage_users(): void

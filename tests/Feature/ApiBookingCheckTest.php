@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BookingStatus;
 use App\Models\Booking;
-use App\Models\UmrohPackage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -41,26 +39,6 @@ class ApiBookingCheckTest extends TestCase
             ->assertJsonMissingPath('data.contact_phone')
             ->assertJsonMissingPath('data.contact_email')
             ->assertJsonMissingPath('data.passengers');
-    }
-
-    public function test_it_returns_umroh_product_summary_and_paid_timestamp(): void
-    {
-        $package = UmrohPackage::factory()->create(['name' => 'Umroh Hemat Februari']);
-        $booking = Booking::factory()->for($package, 'bookable')->create([
-            'contact_phone' => '081234567890',
-            'status' => BookingStatus::Paid,
-            'paid_at' => now(),
-        ]);
-
-        $this->postJson('/api/v1/bookings/check', [
-            'code' => $booking->code,
-            'phone' => '081234567890',
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.status.value', 'paid')
-            ->assertJsonPath('data.product.type', 'umroh_package')
-            ->assertJsonPath('data.product.title', 'Umroh Hemat Februari')
-            ->assertJsonPath('data.paid_at', $booking->paid_at->toIso8601String());
     }
 
     public function test_a_wrong_phone_or_unknown_code_returns_validation_error(): void

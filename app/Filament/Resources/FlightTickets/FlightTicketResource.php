@@ -13,6 +13,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class FlightTicketResource extends Resource
 {
@@ -27,6 +28,14 @@ class FlightTicketResource extends Resource
     protected static ?string $pluralModelLabel = 'Tiket Pesawat';
 
     protected static ?string $recordTitleAttribute = 'pnr';
+
+    /**
+     * @return Builder<FlightTicket>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereNull('group_region');
+    }
 
     public static function form(Schema $schema): Schema
     {

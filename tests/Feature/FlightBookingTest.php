@@ -209,6 +209,44 @@ class FlightBookingTest extends TestCase
         $response->assertSessionHasErrors(['passengers.1.birth_date' => 'Anak harus berusia 2–11 tahun saat berangkat.']);
     }
 
+    public function test_only_the_lead_jamaah_needs_to_fill_in_details_for_the_group(): void
+    {
+        $ticket = FlightTicket::factory()->create(['total_seats' => 10, 'booked_seats' => 0]);
+
+        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
+            [...$this->passenger('adult'), 'first_name' => 'Ahmad'],
+            ['type' => 'adult', 'title' => '', 'first_name' => ''],
+            ['type' => 'child', 'title' => '', 'first_name' => ''],
+        ]))->assertSessionHasNoErrors();
+
+        $booking = Booking::sole();
+        $this->assertSame(2, $booking->adult_count);
+        $this->assertSame(1, $booking->child_count);
+        $this->assertSame(['Ahmad', 'Jamaah 2 (rombongan Ahmad)', 'Jamaah 3 (rombongan Ahmad)'], $booking->passengers()->orderBy('id')->pluck('first_name')->all());
+        $this->assertSame(3, $ticket->fresh()->booked_seats);
+    }
+
+    public function test_a_group_ticket_booking_needs_the_minimum_group_size(): void
+    {
+        $ticket = FlightTicket::factory()->create(['group_region' => 'umroh', 'min_pax' => 10]);
+
+        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
+            $this->passenger('adult'),
+            $this->passenger('adult'),
+        ]))->assertSessionHasErrors(['passengers' => 'Tiket group ini minimal 10 pax.']);
+
+        $this->assertDatabaseEmpty('bookings');
+    }
+
+    public function test_the_lead_jamaah_name_is_required(): void
+    {
+        $ticket = FlightTicket::factory()->create();
+
+        $this->actingAs(Customer::factory()->create())->post("/tiket-pesawat/{$ticket->slug}/pesan", $this->payload([
+            ['type' => 'adult', 'title' => 'Tuan', 'first_name' => ''],
+        ]))->assertSessionHasErrors(['passengers.0.first_name' => 'Nama depan wajib diisi.']);
+    }
+
     public function test_required_booking_fields_are_reported_in_indonesian(): void
     {
         $ticket = FlightTicket::factory()->create();

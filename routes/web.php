@@ -4,14 +4,16 @@ use App\Http\Controllers\Auth\ConfirmEmailVerificationController;
 use App\Http\Controllers\BookingCheckController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingInvoiceDownloadController;
+use App\Http\Controllers\CatalogBookingController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\FlightBookingController;
 use App\Http\Controllers\FlightTicketController;
+use App\Http\Controllers\GroupTicketController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentProofController;
-use App\Http\Controllers\UmrohBookingController;
-use App\Http\Controllers\UmrohPackageController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -20,10 +22,21 @@ Route::inertia('/profil-perusahaan', 'CompanyProfile')->name('company-profile');
 
 Route::get('/tiket-pesawat', [FlightTicketController::class, 'index'])->name('flight-tickets.index');
 Route::get('/tiket-pesawat/{flightTicket:slug}', [FlightTicketController::class, 'show'])->name('flight-tickets.show');
-Route::get('/paket-umroh', [UmrohPackageController::class, 'index'])->name('umroh-packages.index');
-Route::get('/paket-umroh/{umrohPackage:slug}', [UmrohPackageController::class, 'show'])->name('umroh-packages.show');
 Route::post('/cek-booking', [BookingCheckController::class, 'store'])->middleware('throttle:booking-check')->name('bookings.check');
 Route::get('/cek-booking/{booking:code}', [BookingCheckController::class, 'show'])->name('bookings.check.show');
+Route::get('/group/{slug?}', [GroupTicketController::class, 'index'])->name('catalog.group');
+Route::get('/paket-la/{slug?}', [CatalogController::class, 'paketLa'])->name('catalog.paket-la');
+Route::get('/visa', [CatalogController::class, 'visa'])->name('catalog.visa');
+Route::get('/produk/{catalogProduct:slug}', [CatalogController::class, 'show'])->name('catalog.show');
+Route::get('/group/{slug}/request', [InquiryController::class, 'show'])
+    ->defaults('type', 'group')->name('inquiry.group');
+Route::get('/paket-la/{slug}/request', [InquiryController::class, 'show'])
+    ->defaults('type', 'paket-la')->name('inquiry.paket-la');
+Route::get('/visa/{slug}/request', [InquiryController::class, 'show'])
+    ->defaults('type', 'visa')->name('inquiry.visa');
+Route::get('/request-ticket-group', [InquiryController::class, 'show'])
+    ->defaults('type', 'request-group')->name('inquiry.request');
+Route::post('/hubungi-kami', [InquiryController::class, 'store'])->name('inquiry.store');
 Route::get('/email/konfirmasi/{customer}/{hash}', ConfirmEmailVerificationController::class)
     ->middleware(['signed', 'throttle:6,1'])
     ->name('verification.confirm');
@@ -43,8 +56,9 @@ Route::middleware([
 
     Route::get('/tiket-pesawat/{flightTicket:slug}/pesan', [FlightBookingController::class, 'create'])->name('flight-bookings.create');
     Route::post('/tiket-pesawat/{flightTicket:slug}/pesan', [FlightBookingController::class, 'store'])->name('flight-bookings.store');
-    Route::get('/paket-umroh/{umrohPackage:slug}/pesan', [UmrohBookingController::class, 'create'])->name('umroh-bookings.create');
-    Route::post('/paket-umroh/{umrohPackage:slug}/pesan', [UmrohBookingController::class, 'store'])->name('umroh-bookings.store');
+
+    Route::get('/produk/{catalogProduct:slug}/pesan', [CatalogBookingController::class, 'create'])->name('catalog-bookings.create');
+    Route::post('/produk/{catalogProduct:slug}/pesan', [CatalogBookingController::class, 'store'])->name('catalog-bookings.store');
 
     Route::get('/booking-saya', [BookingController::class, 'index'])->name('bookings.index');
     Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');

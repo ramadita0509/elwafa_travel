@@ -8,9 +8,6 @@ Ada pesanan baru dari **{{ $booking->contact_name }}** yang menunggu pembayaran.
 |:--|:--|
 | Kode booking | **{{ $booking->code }}** |
 | Produk | {{ $booking->productLabel() }} |
-@if ($booking->room_type)
-| Tipe kamar | {{ $booking->room_type->getLabel() }} |
-@endif
 | Penumpang | {{ $passengers }} |
 | Total transfer | **{{ $amountDue }}** |
 | Batas bayar | {{ $booking->expires_at?->format('d/m/Y H:i') }} WIB |

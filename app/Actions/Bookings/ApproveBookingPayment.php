@@ -37,7 +37,7 @@ class ApproveBookingPayment
                 ]);
 
             $paidAt = now();
-            $booking->loadMissing('bookable.airline');
+            $booking->loadMissing(Booking::productRelations());
 
             $booking->update([
                 'status' => BookingStatus::Paid,

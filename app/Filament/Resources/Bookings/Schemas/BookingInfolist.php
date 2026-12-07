@@ -73,7 +73,6 @@ class BookingInfolist
                             ->label('Perkiraan tiba pulang')
                             ->formatStateUsing(fn (?string $state): string => $state === null ? '-' : substr($state, 0, 5))
                             ->visible($hasReturnFlight),
-                        TextEntry::make('room_type')->label('Tipe kamar')->placeholder('-'),
                         TextEntry::make('adult_count')
                             ->label('Penumpang')
                             ->formatStateUsing(fn (Booking $record): string => "{$record->adult_count} dewasa, {$record->child_count} anak, {$record->infant_count} bayi"),

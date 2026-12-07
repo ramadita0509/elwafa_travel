@@ -39,7 +39,7 @@ const submit = () => {
 
         <div class="mb-6 text-center">
             <h1 class="text-2xl font-extrabold text-brand-900">Masuk ke akun Anda</h1>
-            <p class="mt-1.5 text-sm leading-relaxed text-ink-500">Pesan tiket pesawat dan paket umroh dengan mudah.</p>
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-500">Pesan tiket pesawat, tiket group, dan paket LA dengan mudah.</p>
         </div>
 
         <div v-if="status" class="mb-4 font-medium text-sm text-green-600">

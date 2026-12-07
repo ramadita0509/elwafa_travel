@@ -4,6 +4,7 @@ namespace App\Actions\Bookings;
 
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\FlightTicket;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +23,7 @@ class CancelBooking
 
             $product = $booking->bookable()->lockForUpdate()->first();
 
-            if ($product !== null) {
+            if ($product instanceof FlightTicket) {
                 $product->forceFill([
                     'booked_seats' => max(0, $product->booked_seats - $booking->seatCount()),
                 ])->save();
