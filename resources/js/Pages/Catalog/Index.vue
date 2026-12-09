@@ -37,7 +37,7 @@ const searchCustomPax = () => {
         <section class="bg-brand-950 text-white">
             <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
                 <p class="text-xs font-bold uppercase tracking-[0.2em] text-gold-300">Elwafa Travel</p>
-                <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{{ title }}</h1>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-gold-300 sm:text-4xl">{{ title }}</h1>
                 <p class="mt-2 max-w-2xl text-white/75">{{ description }}</p>
             </div>
         </section>

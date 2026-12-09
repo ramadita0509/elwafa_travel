@@ -123,11 +123,11 @@ const stripLabel = (date) => formatDate(date, { weekday: 'short', day: 'numeric'
         <section class="bg-brand-950 text-white">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 sm:px-6 lg:px-8">
                 <p v-if="group" class="w-full text-xs font-bold uppercase tracking-[0.2em] text-gold-300">{{ group.title }}</p>
-                <h1 class="flex flex-wrap items-center gap-3 text-xl font-extrabold sm:text-2xl">
-                    <span>{{ originLabel }}</span>
-                    <svg class="size-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                    <span>{{ destinationLabel }}</span>
-                </h1>
+                    <h1 class="flex flex-wrap items-center gap-3 text-xl font-extrabold sm:text-2xl">
+                        <span :class="filters.origin ? 'text-white' : 'text-gold-300'">{{ originLabel }}</span>
+                        <svg class="size-5 text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                        <span :class="filters.destination ? 'text-white' : 'text-gold-300'">{{ destinationLabel }}</span>
+                    </h1>
                 <p class="text-sm text-brand-200">{{ periodLabel }} · {{ filters.passengers ?? (group ? 'Semua' : 1) }} {{ group ? 'pax' : 'penumpang' }} · {{ tripTypeLabel }}</p>
                 <button type="button" class="ms-auto rounded-[10px] border border-white/40 px-4 py-2 text-sm font-bold hover:bg-white/10" :aria-expanded="editingSearch" @click="editingSearch = !editingSearch">
                     {{ editingSearch ? 'Tutup' : 'Ubah pencarian' }}

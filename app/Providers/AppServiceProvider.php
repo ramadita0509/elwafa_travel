@@ -98,6 +98,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('verification-emails', fn (Request $request): Limit => Limit::perMinute(3)->by($request->user()?->id ?: $request->ip()));
 
+        RateLimiter::for('inquiries', fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
+
         RateLimiter::for('payment-proofs', fn (Request $request): Limit => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }

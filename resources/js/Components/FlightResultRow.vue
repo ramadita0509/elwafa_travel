@@ -62,7 +62,7 @@ const chipDate = (date) => formatDate(date, { weekday: 'short', day: 'numeric', 
             </span>
             <p class="whitespace-nowrap text-xl font-extrabold text-brand-900">{{ formatRupiah(ticket.prices.adult) }}<span class="text-xs font-medium text-ink-500">/orang</span></p>
             <span v-if="ticket.sold_out" class="cursor-not-allowed rounded-[10px] bg-ink-200 px-6 py-2.5 text-sm font-bold text-ink-500" aria-disabled="true">Habis</span>
-            <Link v-else :href="route('flight-bookings.create', ticket.slug)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
+            <Link v-else :href="route('flight-tickets.show', ticket.slug)" class="rounded-[10px] bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-900">Pilih</Link>
         </div>
     </article>
 </template>

@@ -10,26 +10,32 @@ use App\Http\Requests\ListFlightTicketsRequest;
 use App\Http\Resources\FlightTicketResource;
 use App\Models\FlightTicket;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
+/**
+ * Regular flight tickets, or Tiket Group when `group=1` (optionally narrowed by `region`).
+ * Sold-out tickets stay listed, last, like on the website.
+ */
 class FlightTicketController extends Controller
 {
     public function index(ListFlightTicketsRequest $request): AnonymousResourceCollection
     {
+        $filters = $request->catalogFilters();
+
         return FlightTicketResource::collection(
-            FlightTicket::bookable()
-                ->matchingSearch($request->filters())
+            FlightTicket::searchable()
+                ->matchingSearch($filters)
                 ->with(['airline', 'originAirport', 'destinationAirport'])
-                ->orderBy('departure_date')
-                ->orderBy('departure_time')
+                ->sortedForCatalog($filters['sort'] ?? null)
                 ->paginate(20)
                 ->withQueryString(),
         );
     }
 
-    public function searchOptions(FlightSearchOptions $searchOptions): JsonResponse
+    public function searchOptions(Request $request, FlightSearchOptions $searchOptions): JsonResponse
     {
-        return response()->json(['data' => $searchOptions->handle()]);
+        return response()->json(['data' => $searchOptions->handle(groupTickets: $request->boolean('group'))]);
     }
 
     /**
@@ -37,7 +43,7 @@ class FlightTicketController extends Controller
      */
     public function facets(ListFlightTicketsRequest $request, FlightSearchFacets $facets): JsonResponse
     {
-        return response()->json(['data' => $facets->handle($request->filters())]);
+        return response()->json(['data' => $facets->handle($request->catalogFilters())]);
     }
 
     public function show(FlightTicket $flightTicket): FlightTicketResource

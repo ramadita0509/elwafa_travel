@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\BookingStatus;
 use App\Models\Booking;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -21,6 +22,7 @@ class BookingResource extends JsonResource
             'code' => $this->code,
             'invoice_number' => $this->invoice_number,
             'invoice_voided_at' => $this->invoice_voided_at?->toIso8601String(),
+            'invoice_available' => $this->status === BookingStatus::Paid && $this->invoice_number !== null && $this->invoice_voided_at === null,
             'status' => ['value' => $this->status->value, 'label' => $this->status->getLabel()],
             'product' => $this->productSummary(),
             'contact_name' => $this->contact_name,

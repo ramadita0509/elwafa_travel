@@ -6,10 +6,12 @@ use App\Actions\Bookings\CancelBooking;
 use App\Actions\Bookings\CreateBooking;
 use App\Actions\Bookings\SubmitPaymentProof;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreCatalogBookingRequest;
 use App\Http\Requests\StoreFlightBookingRequest;
 use App\Http\Requests\StorePaymentProofRequest;
 use App\Http\Resources\BookingResource;
 use App\Models\Booking;
+use App\Models\CatalogProduct;
 use App\Models\FlightTicket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +36,19 @@ class BookingController extends Controller
 
     public function storeFlight(StoreFlightBookingRequest $request, FlightTicket $flightTicket, CreateBooking $createBooking): JsonResponse
     {
-        $booking = $createBooking->handle($request->user(), $flightTicket, $request->contact(), $request->validated('passengers'));
+        $booking = $createBooking->handle($request->user(), $flightTicket, $request->contact(), $request->passengers());
+
+        return BookingResource::make($this->loadDetails($booking))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Books a Paket LA or Visa product: the PIC's details plus one entry per pax.
+     */
+    public function storeCatalog(StoreCatalogBookingRequest $request, CatalogProduct $catalogProduct, CreateBooking $createBooking): JsonResponse
+    {
+        abort_unless($catalogProduct->is_active, 404);
+
+        $booking = $createBooking->handle($request->user(), $catalogProduct, $request->contact(), $request->passengers());
 
         return BookingResource::make($this->loadDetails($booking))->response()->setStatusCode(201);
     }

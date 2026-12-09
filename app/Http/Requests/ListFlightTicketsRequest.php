@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Catalog\CatalogListing;
 use App\Enums\TripType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class ListFlightTicketsRequest extends FormRequest
@@ -39,6 +41,8 @@ class ListFlightTicketsRequest extends FormRequest
             'max_price' => ['nullable', 'integer', 'min:0'],
             'passengers' => ['nullable', 'integer', 'min:1', 'max:'.StoreBookingRequest::MAX_PASSENGERS],
             'sort' => ['nullable', Rule::in(self::SORTS)],
+            'group' => ['nullable', 'boolean'],
+            'region' => ['nullable', Rule::in(array_keys(CatalogListing::REGIONS['group']))],
         ];
     }
 
@@ -47,6 +51,22 @@ class ListFlightTicketsRequest extends FormRequest
      */
     public function filters(): array
     {
-        return $this->validated();
+        return Arr::except($this->validated(), ['group', 'region']);
+    }
+
+    /**
+     * The search filters plus the Tiket Group switch and region, as the mobile app sends them.
+     *
+     * @return array<string, mixed>
+     */
+    public function catalogFilters(): array
+    {
+        $isGroupSearch = $this->boolean('group');
+
+        return [
+            ...$this->filters(),
+            'group' => $isGroupSearch,
+            'region' => $isGroupSearch ? $this->validated('region') : null,
+        ];
     }
 }
